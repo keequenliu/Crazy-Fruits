@@ -43,6 +43,8 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
     private var cameraState = CameraState.IDLE
     private var players = 1
     private var visible = false
+    /** 首页已经画到屏幕上。在那之前不启动识别。 */
+    private var pageDrawn = false
     private var reloadOnReturn = false
     private val latestPose = AtomicReference<List<MotionFrame>?>()
     /** 上一帧动作数据网页还没处理完。只在界面线程读写。 */
@@ -94,6 +96,7 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
             // 检测页可能改了设置，重新加载让游戏读到新值。
             reloadOnReturn = false
             cameraWanted = false
+            pageDrawn = false
             poseInFlight = false
             webView.reload()
         }
@@ -122,7 +125,7 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
         this.players = players
         cameraWanted = true
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            updateCamera()
+            afterPageDrawn { updateCamera() }
         } else {
             sendStatus(CameraState.REQUESTING_PERMISSION, "")
             requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
@@ -136,11 +139,27 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         // 结果为空表示弹窗被系统打断；此时由管线自己检查权限并报告。
-        if (requestCode == REQUEST_CAMERA) updateCamera()
+        if (requestCode == REQUEST_CAMERA) afterPageDrawn { updateCamera() }
+    }
+
+    /**
+     * 识别组件加载时会占满处理器，还会创建自己的图形环境；和网页的首次绘制撞在一起时，
+     * 模拟器上出现过游戏在运行、屏幕却一片空白。先让首页显示出来，再启动识别。
+     */
+    private fun afterPageDrawn(action: () -> Unit) {
+        if (pageDrawn) return action()
+        webView.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) {
+                webView.postDelayed({
+                    pageDrawn = true
+                    action()
+                }, FIRST_DRAW_MS)
+            }
+        })
     }
 
     private fun updateCamera() {
-        val shouldRun = cameraWanted && visible
+        val shouldRun = cameraWanted && visible && pageDrawn
         if (shouldRun && pipeline == null) {
             val memory = appSettings.accelerationMemory(players, "${BuildConfig.VERSION_CODE}/${Build.DISPLAY}")
             pipeline = MotionPipeline(this, appSettings.pipelineConfig(players), memory, PipelineListener()).also { it.start() }
@@ -233,6 +252,7 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
 
     private companion object {
         const val REQUEST_CAMERA = 1
+        const val FIRST_DRAW_MS = 800L
         const val GAME_URL = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/www/index.html"
     }
 }
