@@ -12,7 +12,7 @@ describe('手停在按钮上选择', () => {
   const b = box(300);
   const run = (d: DwellSelector<ReturnType<typeof box>>, x: number, from: number, ms: number) => {
     for (let t = from; t < from + ms; t += 16) {
-      const hit = d.update([at(x)], [a, b], t, 16);
+      const hit = d.update([at(x)], [a, b], t);
       if (hit) return hit;
     }
     return null;

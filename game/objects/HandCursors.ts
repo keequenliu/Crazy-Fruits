@@ -30,7 +30,7 @@ export class HandCursors {
     scene: Phaser.Scene,
     private readonly services: Services,
   ) {
-    this.g = scene.add.graphics().setDepth(41);
+    this.g = scene.add.graphics().setDepth(53);
     this.cursors = HAND_COLOR.flatMap((colors, player) =>
       HANDS.map((hand) => ({
         player,

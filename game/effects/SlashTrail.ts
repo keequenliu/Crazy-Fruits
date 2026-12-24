@@ -14,7 +14,7 @@ export class SlashTrail {
     private readonly width: number,
     private readonly lifeMs: number,
   ) {
-    this.g = scene.add.graphics().setDepth(40);
+    this.g = scene.add.graphics().setDepth(52);
   }
 
   draw(trail: readonly TrailPoint[], now: number): void {

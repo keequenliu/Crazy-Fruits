@@ -121,7 +121,7 @@ export class GameScene extends BaseScene {
     for (const t of this.session.targets) this.sprites.get(t.id)?.setPosition(t.x, t.y).setRotation(t.rotation);
     this.shadow.update(now);
     this.cursors.update(now, delta);
-    if (this.phase === 'paused') this.selectByHand(this.cursors, now, delta);
+    if (this.phase === 'paused') this.selectByHand(this.cursors, now);
     this.refreshHands();
     this.debug?.update(now);
   }

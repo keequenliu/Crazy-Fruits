@@ -21,12 +21,12 @@ const GRACE_MS = 220;
  */
 export class DwellSelector<T extends DwellArea> {
   private held: DwellState<T> | null = null;
-  private heldMs = 0;
+  private heldSince = 0;
   private lastInsideAt = -Infinity;
   private armed = false;
 
   /** 返回本次应当按下的目标。 */
-  update(hands: readonly Point[], targets: readonly T[], now: number, deltaMs: number): T | null {
+  update(hands: readonly Point[], targets: readonly T[], now: number): T | null {
     const over = hands.flatMap((p) => targets.filter((t) => t.contains(p)).map((target) => ({ target, p })));
     if (!this.armed) {
       if (over.length === 0 && hands.length > 0) this.armed = true;
@@ -38,10 +38,10 @@ export class DwellSelector<T extends DwellArea> {
       return null;
     }
     this.lastInsideAt = now;
-    if (this.held?.target !== hit.target) this.heldMs = 0;
-    else this.heldMs += deltaMs;
-    this.held = { target: hit.target, progress: Math.min(1, this.heldMs / HOLD_MS), at: hit.p };
-    if (this.heldMs < HOLD_MS) return null;
+    if (this.held?.target !== hit.target) this.heldSince = now;
+    const heldMs = now - this.heldSince;
+    this.held = { target: hit.target, progress: Math.min(1, heldMs / HOLD_MS), at: hit.p };
+    if (heldMs < HOLD_MS) return null;
     this.reset();
     return hit.target;
   }
@@ -53,7 +53,6 @@ export class DwellSelector<T extends DwellArea> {
   /** 按钮换了一批时调用。 */
   reset(): void {
     this.held = null;
-    this.heldMs = 0;
     this.armed = false;
   }
 }

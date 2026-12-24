@@ -52,14 +52,14 @@ export abstract class BaseScene extends Phaser.Scene {
       gesture.takeSlashes();
       if (input.mode !== 'motion') return;
       cursors.update(now, delta);
-      this.selectByHand(cursors, now, delta);
+      this.selectByHand(cursors, now);
     };
     this.events.on(Phaser.Scenes.Events.UPDATE, update);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, update));
   }
 
-  protected selectByHand(cursors: HandCursors, now: number, delta: number): void {
-    const pressed = this.dwell.update(cursors.points, this.buttons, now, delta);
+  protected selectByHand(cursors: HandCursors, now: number): void {
+    const pressed = this.dwell.update(cursors.points, this.buttons, now);
     const { state } = this.dwell;
     if (state) {
       this.focus(state.target);
