@@ -14,6 +14,9 @@ adb pull /sdcard/Android/data/com.crazyfruits.tv/files/screenshots "$out/" || tr
 for f in "$out"/screenshots/*.jpg; do echo "SCREENSHOT $(basename "$f") $(base64 -w 0 "$f")"; done
 adb logcat -d > "$out/logcat.txt"
 grep -E "PoseTiming|PoseRunner|GameRender" "$out/logcat.txt" || true
+# 网页进程崩溃后应用会自己恢复，测试可能照样通过，所以每次都列出来。
+grep -iE "Renderer process|Out of memory|oom-kill|lowmemorykiller|killed process" "$out/logcat.txt" | cut -c 1-300 | head -20
+adb shell cat /proc/meminfo | head -3
 if grep -q '^OK (' "$out/result.txt"; then exit 0; fi
 # 同样的报错只留第一次出现的，最早的往往才是原因。
 app=$(grep -oE 'Start proc [0-9]+:com.crazyfruits.tv/' "$out/logcat.txt" | grep -oE '[0-9]+' | sort -u | paste -sd '|')
