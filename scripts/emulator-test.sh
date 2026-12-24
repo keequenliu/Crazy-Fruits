@@ -15,5 +15,7 @@ for f in "$out"/screenshots/*.jpg; do echo "SCREENSHOT $(basename "$f") $(base64
 adb logcat -d > "$out/logcat.txt"
 grep -E "PoseTiming|PoseRunner|GameRender" "$out/logcat.txt" || true
 if grep -q '^OK (' "$out/result.txt"; then exit 0; fi
-grep -E 'AndroidRuntime|MotionPipeline|chromium|TestRunner' "$out/logcat.txt" | tail -80
+# 同样的报错只留第一次出现的，最早的往往才是原因。
+grep -E 'AndroidRuntime|MotionPipeline|chromium|TestRunner|EGL|OpenGL|gralloc|emugl|goldfish|cr_' "$out/logcat.txt" | grep -v 'E TestRunner: .at ' |
+  awk '{ key = $0; sub(/^.{33}/, "", key); if (!(key in seen)) { seen[key] = 1; print } }' | cut -c 1-400 | head -150
 exit 1
