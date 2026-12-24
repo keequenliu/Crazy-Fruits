@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -115,6 +116,8 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
     override fun onDestroy() {
         cameraWanted = false
         updateCamera()
+        // 必须先从窗口移除再销毁，否则图形资源不会正常释放，同一进程里再次打开游戏时画面可能空白。
+        setContentView(View(this))
         webView.destroy()
         super.onDestroy()
     }
@@ -151,6 +154,7 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
         webView.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
             override fun onComplete(requestId: Long) {
                 webView.postDelayed({
+                    if (isDestroyed) return@postDelayed
                     pageDrawn = true
                     action()
                 }, FIRST_DRAW_MS)
@@ -180,7 +184,7 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
 
     /** 等网页处理完上一帧再送最新的一帧：网页卡顿时丢帧，而不是排队造成越来越大的延迟。 */
     private fun sendPose() {
-        if (poseInFlight) return
+        if (poseInFlight || isDestroyed) return
         val people = latestPose.getAndSet(null) ?: return
         poseInFlight = true
         webView.evaluateJavascript("window.CrazyFruitsWeb&&CrazyFruitsWeb.onPose(${people.toJson()})") {
