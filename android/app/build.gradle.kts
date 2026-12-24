@@ -38,8 +38,8 @@ android {
 }
 
 dependencies {
-    // 0.10.26 只带 64 位库，32 位系统的电视会装不上；升级前先确认新版本仍含 armeabi-v7a。
-    implementation("com.google.mediapipe:tasks-vision:0.10.14")
+    // 必须含 armeabi-v7a：电视可能是 32 位系统。0.10.26 就只带了 64 位库，升级时留意。
+    implementation("com.google.mediapipe:tasks-vision:0.10.29")
     implementation("androidx.webkit:webkit:1.12.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core:1.6.1")

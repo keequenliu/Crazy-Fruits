@@ -48,11 +48,6 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - name: 临时：列出各版本识别库支持的架构
-        run: |
-          for v in 0.10.14 0.10.15 0.10.18 0.10.20 0.10.21 0.10.24 0.10.26 0.10.29 1.5.0; do
-            echo "ABI $v: $(curl -fsSL -o a.aar https://dl.google.com/dl/android/maven2/com/google/mediapipe/tasks-vision/$v/tasks-vision-$v.aar && unzip -l a.aar | grep -o 'jni/[^/]*' | sort -u | tr '\n' ' ')"
-          done
       - run: ./gradlew assembleDebug --stacktrace
         working-directory: android
       - name: 检查安装包内容
