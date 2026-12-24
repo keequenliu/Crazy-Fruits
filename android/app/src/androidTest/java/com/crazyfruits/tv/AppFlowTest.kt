@@ -58,6 +58,8 @@ class AppFlowTest {
 
     @Test
     fun gameLoadsAndReachesCameraFromRemoteKeys() {
+        // 模拟器按触屏手机启动，触摸模式下第一个方向键会被系统吃掉；电视没有触摸模式。
+        instrumentation.setInTouchMode(false)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitFor(scenario, "window.__game && __game.scene.isActive('Menu')")
             SystemClock.sleep(1500)

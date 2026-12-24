@@ -134,6 +134,17 @@ class DiagnosticsActivity : Activity() {
         val webView = WebView.getCurrentWebViewPackage()
         appendLine("【结论】${conclusion(granted)}")
         appendLine()
+        // 结果放在前面，设备信息在后；内容较长时照片里也不会漏掉关键项。
+        appendLine("状态：${state.key} $detail")
+        if (s != null) {
+            appendLine("最后错误：${s.lastError ?: "无"}")
+            appendLine("实际帧率：%.1f（最低 %s）".format(fps, if (minFps == Float.MAX_VALUE) "-" else "%.1f".format(minFps)))
+            appendLine("每帧耗时：转换 ${s.convertMs} ms，识别 ${s.inferMs} ms")
+            appendLine("使用：#${s.camera?.id ?: "-"} ${s.width}×${s.height}，识别 ${s.delegate}")
+            appendLine("检测到人：${if (personSeen.get()) "是" else "否"}")
+            appendLine("运行：${(SystemClock.elapsedRealtime() - startedAt) / 1000} 秒，中断 ${s.interruptions} 次")
+        }
+        appendLine()
         appendLine("型号：${Build.MANUFACTURER} ${Build.MODEL}")
         appendLine("系统：${Build.DISPLAY}")
         appendLine("安卓 API：${Build.VERSION.SDK_INT}")
@@ -145,15 +156,6 @@ class DiagnosticsActivity : Activity() {
         cameras.forEach { c ->
             val largest = c.sizes.maxByOrNull { it.width.toLong() * it.height }
             appendLine("  #${c.id} ${c.facingName} 方向${c.sensorOrientation}° 最大$largest 帧率${c.fpsRanges.joinToString("")}")
-        }
-        appendLine("状态：${state.key} $detail")
-        if (s != null) {
-            appendLine("使用：#${s.camera?.id ?: "-"} ${s.width}×${s.height}，识别 ${s.delegate}")
-            appendLine("实际帧率：%.1f（最低 %s）".format(fps, if (minFps == Float.MAX_VALUE) "-" else "%.1f".format(minFps)))
-            appendLine("每帧耗时：转换 ${s.convertMs} ms，识别 ${s.inferMs} ms")
-            appendLine("检测到人：${if (personSeen.get()) "是" else "否"}")
-            appendLine("运行：${(SystemClock.elapsedRealtime() - startedAt) / 1000} 秒，中断 ${s.interruptions} 次")
-            append("最后错误：${s.lastError ?: "无"}")
         }
     }
 
@@ -171,9 +173,9 @@ class DiagnosticsActivity : Activity() {
 
     private fun buildLayout() {
         report = TextView(this).apply {
-            textSize = 15f
+            textSize = 12f
             setTextColor(Color.WHITE)
-            setLineSpacing(0f, 1.15f)
+            setLineSpacing(0f, 1.05f)
         }
         preview = SkeletonView(this)
         cameraButton = button { nextCamera() }
