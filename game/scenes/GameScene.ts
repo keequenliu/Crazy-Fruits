@@ -1,0 +1,296 @@
+import Phaser from 'phaser';
+import { FRUITS, GAME_HEIGHT, GAME_WIDTH } from '../../shared/config/game';
+import { HANDS, type HandId } from '../../shared/types/motion';
+import { GameSession, type GameEvent, type Target } from '../core/GameSession';
+import { DebugOverlay } from '../objects/DebugOverlay';
+import { HAND_COLOR, HandCursors } from '../objects/HandCursors';
+import type { RemoteKey } from '../platform/keys';
+import { BaseScene, CENTER_X, CENTER_Y } from './BaseScene';
+
+type Phase = 'countdown' | 'playing' | 'paused' | 'lost' | 'over';
+
+const COUNTDOWN_STEP_MS = 700;
+/** 多久看不到玩家就自动暂停。 */
+const LOST_MS = 1500;
+const MAX_STEP_MS = 50;
+const OVER_HOLD_MS = 1500;
+const JUICE = new Map(FRUITS.map((f) => [f.key, f.juice]));
+
+export class GameScene extends BaseScene {
+  private session!: GameSession;
+  private phase: Phase = 'countdown';
+  private countdownMs = 0;
+  private countdownShown = 0;
+  private overMs = 0;
+  private sprites = new Map<number, Phaser.GameObjects.Image>();
+  private hearts: Phaser.GameObjects.Image[] = [];
+  private cursors!: HandCursors;
+  private debug: DebugOverlay | null = null;
+  private scoreText!: Phaser.GameObjects.Text;
+  private comboText!: Phaser.GameObjects.Text;
+  private bigText!: Phaser.GameObjects.Text;
+  private handText!: Record<HandId, Phaser.GameObjects.Text>;
+  private overlay: Phaser.GameObjects.GameObject[] = [];
+  private drops!: Phaser.GameObjects.Particles.ParticleEmitter;
+
+  constructor() {
+    super('Game');
+  }
+
+  create(): void {
+    this.setup();
+    const { settings, storage, input, gesture } = this.services;
+    this.session = new GameSession(settings.difficulty);
+    this.sprites = new Map();
+    this.overlay = [];
+    gesture.takeSlashes();
+
+    this.drops = this.add
+      .particles(0, 0, 'drop', {
+        speed: { min: 180, max: 760 },
+        angle: { min: 0, max: 360 },
+        scale: { start: 1.1 / this.renderScale, end: 0 },
+        lifespan: { min: 350, max: 800 },
+        gravityY: 1100,
+        emitting: false,
+      })
+      .setDepth(20);
+
+    this.text(60, 58, '得分', 34, { color: '#d8fbff' }).setOrigin(0, 0.5).setDepth(60);
+    this.scoreText = this.title(56, 126, '0', 92, '#ffffff').setOrigin(0, 0.5).setDepth(60);
+    this.text(60, 200, `最高 ${storage.stats().bestScore}`, 30, { color: '#ffe9a8' }).setOrigin(0, 0.5).setDepth(60);
+    this.hearts = Array.from({ length: this.session.lives.max }, (_, i) =>
+      this.image(GAME_WIDTH - 80 - i * 74, 80, 'heart').setDepth(60),
+    );
+    this.comboText = this.title(CENTER_X, 120, '', 84).setDepth(60);
+    this.bigText = this.title(CENTER_X, CENTER_Y, '', 260).setDepth(80);
+    this.text(GAME_WIDTH - 60, GAME_HEIGHT - 50, '按“返回”暂停', 30, { color: '#d8fbff' })
+      .setOrigin(1, 0.5)
+      .setDepth(60);
+    this.handText = {
+      left: this.text(60, GAME_HEIGHT - 50, '', 32).setOrigin(0, 0.5).setDepth(60),
+      right: this.text(290, GAME_HEIGHT - 50, '', 32).setOrigin(0, 0.5).setDepth(60),
+    };
+    this.cursors = new HandCursors(this, this.services);
+    this.debug = settings.debug ? new DebugOverlay(this, this.services, this.text(0, 0, '', 26)) : null;
+
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => input.pointer({ x: p.worldX, y: p.worldY }));
+    this.services.onBackground = () => this.pause();
+    this.startCountdown();
+  }
+
+  override update(_time: number, delta: number): void {
+    const now = performance.now();
+    const { gesture, input } = this.services;
+    gesture.tick(now);
+    const slashes = gesture.takeSlashes();
+
+    if (this.phase === 'countdown') this.stepCountdown(delta);
+    if (this.phase === 'playing') {
+      const dt = Math.min(delta, MAX_STEP_MS);
+      this.handle(this.session.update(dt));
+      this.handle(this.session.slash(slashes));
+      this.refreshCombo();
+      if (!this.session.over && !input.playerReady(now, LOST_MS)) this.showLost();
+    } else if (this.phase === 'lost' && input.playerReady(now, 300)) {
+      this.resumePlay();
+    } else if (this.phase === 'over') {
+      this.overMs += delta;
+      if (this.overMs >= OVER_HOLD_MS) this.finish();
+    }
+
+    for (const t of this.session.targets) this.sprites.get(t.id)?.setPosition(t.x, t.y).setRotation(t.rotation);
+    this.cursors.update(now, delta);
+    this.refreshHands();
+    this.debug?.update(now);
+  }
+
+  protected override onKey(key: RemoteKey): void {
+    if (this.phase === 'paused' || this.phase === 'lost') {
+      if (key === 'back') this.scene.start('Menu');
+      else super.onKey(key);
+      return;
+    }
+    if (key === 'back' || key === 'ok') this.pause();
+    else this.services.input.remoteSlash(key);
+  }
+
+  // —— 流程 ——
+
+  private startCountdown(): void {
+    this.phase = 'countdown';
+    this.countdownMs = 0;
+    this.countdownShown = 0;
+  }
+
+  private stepCountdown(delta: number): void {
+    this.countdownMs += delta;
+    const n = 3 - Math.floor(this.countdownMs / COUNTDOWN_STEP_MS);
+    if (n <= 0) {
+      this.phase = 'playing';
+      this.bigText.setText('');
+      this.services.audio.go();
+      return;
+    }
+    if (n === this.countdownShown) return;
+    this.countdownShown = n;
+    this.services.audio.tick();
+    this.bigText.setText(String(n)).setScale(1.5);
+    this.tweens.add({ targets: this.bigText, scale: 1, duration: 260, ease: 'Back.easeOut' });
+  }
+
+  private pause(): void {
+    if (this.phase !== 'playing' && this.phase !== 'countdown') return;
+    this.phase = 'paused';
+    this.showOverlay('游戏暂停', '');
+  }
+
+  private showLost(): void {
+    this.phase = 'lost';
+    this.showOverlay('看不到你了', '请回到摄像头前，游戏会自动继续');
+  }
+
+  private showOverlay(title: string, hint: string): void {
+    this.bigText.setText('');
+    this.overlay = [
+      this.add.rectangle(CENTER_X, CENTER_Y, GAME_WIDTH, GAME_HEIGHT, 0x02161d, 0.72).setDepth(45),
+      this.title(CENTER_X, 330, title, 120).setDepth(50),
+      this.text(CENTER_X, 470, hint, 44).setDepth(50),
+    ];
+    const items: [string, () => void][] = [
+      ['继续游戏', () => this.resumePlay()],
+      ['重新开始', () => this.scene.restart()],
+      ['返回首页', () => this.scene.start('Menu')],
+    ];
+    items.forEach(([label, onPress], i) =>
+      this.button({ x: CENTER_X + (i - 1) * 420, y: 640, width: 380, primary: i === 0, label, onPress }),
+    );
+  }
+
+  private resumePlay(): void {
+    this.clearButtons();
+    this.overlay.forEach((o) => o.destroy());
+    this.overlay = [];
+    this.startCountdown();
+  }
+
+  private finish(): void {
+    const { storage } = this.services;
+    const previousBest = storage.stats().bestScore;
+    const result = this.session.result(Date.now());
+    storage.saveResult(result);
+    this.scene.start('Result', { result, isBest: result.score > previousBest });
+  }
+
+  // —— 表现 ——
+
+  private handle(events: readonly GameEvent[]): void {
+    const { audio } = this.services;
+    for (const e of events) {
+      switch (e.type) {
+        case 'spawn':
+          this.sprites.set(e.target.id, this.image(e.target.x, e.target.y, e.target.type).setDepth(10));
+          break;
+        case 'slice':
+          this.showSlice(e.target, e.angle, e.gained);
+          this.scoreText.setText(String(this.session.score.score));
+          audio.slice(e.combo);
+          break;
+        case 'bomb':
+          this.dropSprite(e.target);
+          this.cameras.main.shake(320, 0.014);
+          this.cameras.main.flash(260, 255, 90, 60);
+          this.drops.setParticleTint(0xff7a2e);
+          this.drops.explode(36, e.target.x, e.target.y);
+          this.floatText(e.target.x, e.target.y, '砰！', '#ff6b5e');
+          this.refreshHearts();
+          audio.bomb();
+          break;
+        case 'miss':
+          this.dropSprite(e.target);
+          this.floatText(Phaser.Math.Clamp(e.target.x, 100, GAME_WIDTH - 100), GAME_HEIGHT - 130, '漏掉了', '#ff9d8a');
+          this.refreshHearts();
+          audio.miss();
+          break;
+        case 'over':
+          this.phase = 'over';
+          this.overMs = 0;
+          this.bigText.setText('游戏结束').setFontSize(200).setScale(0.6);
+          this.tweens.add({ targets: this.bigText, scale: 1, duration: 420, ease: 'Back.easeOut' });
+          audio.over();
+          break;
+      }
+    }
+  }
+
+  private dropSprite(target: Target): void {
+    this.sprites.get(target.id)?.destroy();
+    this.sprites.delete(target.id);
+  }
+
+  private showSlice(t: Target, angle: number, gained: number): void {
+    this.dropSprite(t);
+    const juice = JUICE.get(t.type) ?? 0xffffff;
+    const splat = this.image(t.x, t.y, 'splat').setTint(juice).setAlpha(0.85).setRotation(angle).setDepth(1);
+    splat.setScale((splat.scale * t.radius) / 80);
+    this.tweens.add({ targets: splat, alpha: 0, duration: 1400, onComplete: () => splat.destroy() });
+
+    this.drops.setParticleTint(juice);
+    this.drops.explode(16, t.x, t.y);
+
+    // 两半沿切线的垂直方向分开，再一起落下。
+    for (const side of [-1, 1]) {
+      const half = this.image(t.x, t.y, `${t.type}-${side < 0 ? 'top' : 'bottom'}`).setRotation(angle).setDepth(12);
+      const nx = -Math.sin(angle) * side;
+      const ny = Math.cos(angle) * side;
+      const vx = t.vx * 0.5 + nx * 230;
+      const vy = Math.min(t.vy * 0.4, 0) + ny * 230 - 120;
+      const life = 1.4;
+      const pos = { s: 0 };
+      this.tweens.add({
+        targets: pos,
+        s: life,
+        duration: life * 1000,
+        onUpdate: () => {
+          const { s } = pos;
+          half.setPosition(t.x + vx * s, t.y + vy * s + 800 * s * s).setRotation(angle + side * 1.8 * s);
+        },
+        onComplete: () => half.destroy(),
+      });
+    }
+    this.floatText(t.x, t.y - t.radius, `+${gained}`, '#ffffff');
+  }
+
+  private floatText(x: number, y: number, content: string, color: string): void {
+    const label = this.title(x, y, content, 58, color).setDepth(30);
+    this.tweens.add({ targets: label, y: y - 110, alpha: 0, duration: 850, onComplete: () => label.destroy() });
+  }
+
+  private refreshHearts(): void {
+    this.hearts.forEach((h, i) => h.setTexture(i < this.session.lives.lives ? 'heart' : 'heart-empty'));
+  }
+
+  private refreshCombo(): void {
+    const { combo } = this.session.score;
+    const label = combo >= 2 ? `${combo} 连击！` : '';
+    if (this.comboText.text === label) return;
+    this.comboText.setText(label);
+    if (!label) return;
+    this.comboText.setScale(1.35);
+    this.tweens.add({ targets: this.comboText, scale: 1, duration: 180 });
+  }
+
+  private refreshHands(): void {
+    const { input, gesture } = this.services;
+    if (input.mode === 'manual') {
+      this.handText.left.setText('遥控器 / 鼠标模式').setColor('#d8fbff');
+      return;
+    }
+    for (const h of HANDS) {
+      const ok = gesture.hands[h].position !== null;
+      this.handText[h]
+        .setText(`${ok ? '●' : '○'} ${h === 'left' ? '左手' : '右手'}${ok ? '' : '未识别'}`)
+        .setColor(ok ? `#${HAND_COLOR[h].toString(16).padStart(6, '0')}` : '#9fb4ba');
+    }
+  }
+}

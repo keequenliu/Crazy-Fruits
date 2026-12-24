@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">疯狂的水果</string>
+    <string name="diagnostics_name">水果摄像头检测</string>
+</resources>

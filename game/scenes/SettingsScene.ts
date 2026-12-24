@@ -1,0 +1,90 @@
+import { DIFFICULTIES } from '../../shared/config/game';
+import { SENSITIVITY } from '../../shared/config/gesture';
+import type { Settings } from '../../shared/types/game';
+import type { RemoteKey } from '../platform/keys';
+import { BaseScene, CENTER_X } from './BaseScene';
+
+interface Option<K extends keyof Settings> {
+  key: K;
+  name: string;
+  hint: string;
+  choices: readonly (readonly [Settings[K], string])[];
+  /** 改动后需要重新加载页面才生效。 */
+  reload?: boolean;
+  /** 只在电视应用里有意义。 */
+  nativeOnly?: boolean;
+}
+
+const option = <K extends keyof Settings>(o: Option<K>) => o as unknown as Option<keyof Settings>;
+const ON_OFF = [[true, '开'], [false, '关']] as const;
+
+const OPTIONS = [
+  option({ key: 'sound', name: '音效', hint: '', choices: ON_OFF }),
+  option({
+    key: 'difficulty', name: '游戏难度', hint: '越难水果越快、炸弹越多、心越少',
+    choices: (['easy', 'normal', 'hard'] as const).map((d) => [d, DIFFICULTIES[d].label] as const),
+  }),
+  option({
+    key: 'sensitivity', name: '体感灵敏度', hint: '高：小幅挥动即可切到；低：不易误切',
+    choices: (['low', 'medium', 'high'] as const).map((s) => [s, SENSITIVITY[s].label] as const),
+  }),
+  option({ key: 'mirror', name: '左右镜像', hint: '向左挥手光标却向右时，切换此项', choices: ON_OFF }),
+  option({
+    key: 'rotation', name: '画面旋转', hint: '举手时光标方向不对，或始终识别不到人时调整', nativeOnly: true,
+    choices: [[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']],
+  }),
+  option({
+    key: 'gpu', name: '识别加速', hint: '先在“摄像头检测”里比较两种方式的速度', nativeOnly: true,
+    choices: [[false, 'CPU'], [true, 'GPU']],
+  }),
+  option({
+    key: 'renderScale', name: '画面清晰度', hint: '4K 更清晰，但可能变卡', reload: true,
+    choices: [[1, '1080P'], [2, '4K']],
+  }),
+  option({ key: 'debug', name: '显示识别信息', hint: '游戏中显示骨骼和帧率', choices: ON_OFF }),
+];
+
+export class SettingsScene extends BaseScene {
+  private needsReload = false;
+
+  constructor() {
+    super('Settings');
+  }
+
+  create(): void {
+    this.setup();
+    this.needsReload = false;
+    const { settings, native } = this.services;
+    this.title(CENTER_X, 105, '设置', 90);
+    const options = OPTIONS.filter((o) => native || !o.nativeOnly);
+    const step = 94;
+    const top = 235;
+    this.panel(CENTER_X, top + ((options.length - 1) * step) / 2, 1640, options.length * step + 24);
+    options.forEach((o, i) => {
+      const y = top + i * step;
+      this.text(190, y, o.name, 42, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      this.text(480, y, o.hint, 30, { color: '#b9dfe6' }).setOrigin(0, 0.5);
+      const label = () => o.choices.find(([v]) => v === settings[o.key])?.[1] ?? '';
+      const button = this.button({
+        x: 1560, y, width: 300, height: 72, fontSize: 36, label: label(),
+        onPress: () => {
+          const at = o.choices.findIndex(([v]) => v === settings[o.key]);
+          this.services.update(o.key, o.choices[(at + 1) % o.choices.length][0]);
+          button.setLabel(label());
+          if (o.reload) this.needsReload = true;
+        },
+      });
+    });
+    this.button({ x: CENTER_X, y: 1010, width: 420, height: 84, label: '返回首页', onPress: () => this.leave() });
+  }
+
+  protected override onKey(key: RemoteKey): void {
+    if (key === 'back') this.leave();
+    else super.onKey(key);
+  }
+
+  private leave(): void {
+    if (this.needsReload) window.location.reload();
+    else this.scene.start('Menu');
+  }
+}

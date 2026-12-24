@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>疯狂的水果</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0b3b4a;
+      }
+      #game {
+        width: 100%;
+        height: 100%;
+      }
+      #fatal {
+        position: absolute;
+        top: 0;
+        left: 0;
+        padding: 5vh 5vw;
+        color: #fff;
+        font: 28px/1.6 sans-serif;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <script>
+      // 启动失败时把原因直接显示在屏幕上：电视上不一定能连调试工具。
+      window.addEventListener('error', function (e) {
+        if (window.__started) return;
+        var el = document.getElementById('fatal') || document.createElement('div');
+        el.id = 'fatal';
+        el.textContent = '游戏启动失败，请拍照反馈：\n' + (e.message || '脚本加载失败') + '\n' + navigator.userAgent;
+        document.body.appendChild(el);
+      }, true);
+    </script>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

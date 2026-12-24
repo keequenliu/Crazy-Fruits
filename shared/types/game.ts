@@ -1,0 +1,39 @@
+export type GameMode = 'classic';
+export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Sensitivity = 'low' | 'medium' | 'high';
+export type Rotation = 0 | 90 | 180 | 270;
+
+export interface Settings {
+  sound: boolean;
+  difficulty: Difficulty;
+  sensitivity: Sensitivity;
+  /** 画面左右镜像。正常情况下应开启：玩家向左挥，光标也向左。 */
+  mirror: boolean;
+  /** 在系统报告的方向之外，再顺时针旋转摄像头画面的角度。 */
+  rotation: Rotation;
+  /** 识别使用 GPU。 */
+  gpu: boolean;
+  /** 渲染倍率：1 为 1920×1080，2 为 3840×2160。 */
+  renderScale: 1 | 2;
+  /** 游戏中叠加显示骨骼和帧率。 */
+  debug: boolean;
+}
+
+export interface GameResult {
+  mode: GameMode;
+  difficulty: Difficulty;
+  score: number;
+  sliced: number;
+  maxCombo: number;
+  bombs: number;
+  durationMs: number;
+  /** Unix 毫秒时间戳。 */
+  playedAt: number;
+}
+
+export interface GameStats {
+  games: number;
+  bestScore: number;
+  totalSliced: number;
+  bestCombo: number;
+}

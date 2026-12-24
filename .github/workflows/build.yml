@@ -1,0 +1,110 @@
+name: 构建与测试
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: 游戏测试与网页构建
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:android-assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-www
+          path: android/app/src/main/assets/www
+          retention-days: 7
+
+  apk:
+    name: 电视安装包
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-www
+          path: android/app/src/main/assets/www
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: ./gradlew assembleDebug --stacktrace
+        working-directory: android
+      - name: 检查安装包内容
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$apk" > list.txt
+          grep -E 'lib/|\.task|www/' list.txt
+          grep -q 'lib/armeabi-v7a/.*\.so' list.txt
+          grep -q 'lib/arm64-v8a/.*\.so' list.txt
+          "$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump permissions "$apk" | tee permissions.txt
+          ! grep -q 'android.permission.INTERNET' permissions.txt
+          mv "$apk" crazy-fruits.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crazy-fruits-apk
+          path: crazy-fruits.apk
+
+  emulator:
+    name: 安卓模拟器测试
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-www
+          path: android/app/src/main/assets/www
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: 下载识别测试照片
+        run: |
+          mkdir -p android/app/src/androidTest/assets
+          curl -fsSL -o android/app/src/androidTest/assets/person.jpg https://storage.googleapis.com/mediapipe-assets/pose.jpg
+      - name: 开启 KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # HarmonyOS 4.x 兼容的安卓版本。
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          profile: tv_1080p
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          working-directory: android
+          script: bash ../scripts/emulator-test.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-report
+          path: |
+            android/app/build/reports/androidTests
+            android/emulator-output
