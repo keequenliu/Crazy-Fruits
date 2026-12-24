@@ -52,17 +52,17 @@ export class NetworkScene extends BaseScene {
     if (!s.enabled) {
       line(330, '局域网功能已关闭', 50, '#ffe9a8');
       line(520, '打开后，同一个无线网络里的手机可以查看成绩、设备状态，\n修改游戏设置；两台装了本游戏的电视可以同步成绩。');
-      line(700, '只传成绩、状态和设置，摄像头画面不会离开电视。', 34, '#b9dfe6');
+      line(700, '只传成绩、状态和设置，摄像头画面不会离开电视。', 34, '#ecd2a6');
     } else if (!s.url) {
       line(400, '电视没有连接到局域网', 50, '#ffe9a8');
       line(520, s.message || '请在电视的系统设置里连接无线网络或插上网线。');
     } else {
       line(290, `本机：${s.device}`, 44, '#ffe9a8');
-      line(375, '手机连同一个无线网络，扫码或在浏览器打开：', 34, '#d8fbff');
+      line(375, '手机连同一个无线网络，扫码或在浏览器打开：', 34, '#fff1d6');
       line(445, s.url, 50);
       line(525, `访问码　${s.code}`, 50, '#ffe14d');
       line(640, s.peer ? `已配对电视：${s.peer}` : '还没有配对另一台电视。\n在手机页面里填写那台电视的地址和访问码即可。', 34);
-      line(745, s.message, 34, '#b9dfe6');
+      line(745, s.message, 34, '#ecd2a6');
       this.drawQr(`${s.url}/#${s.code}`).setName('state');
     }
 

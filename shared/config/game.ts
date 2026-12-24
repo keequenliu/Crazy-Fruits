@@ -5,6 +5,8 @@ export const GAME_HEIGHT = 1080;
 
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
+  music: 'mix',
+  background: 'dojo',
   difficulty: 'normal',
   sensitivity: 'medium',
   mirror: true,
@@ -25,12 +27,25 @@ export interface FruitSpec {
 }
 
 export const FRUITS: readonly FruitSpec[] = [
-  { key: 'watermelon', name: '西瓜', radius: 104, points: 10, juice: 0xff4d5e },
-  { key: 'orange', name: '橙子', radius: 80, points: 10, juice: 0xffa21f },
-  { key: 'apple', name: '苹果', radius: 80, points: 10, juice: 0xfff0b8 },
-  { key: 'peach', name: '桃子', radius: 78, points: 10, juice: 0xffb08a },
-  { key: 'lemon', name: '柠檬', radius: 68, points: 15, juice: 0xffe94a },
-  { key: 'kiwi', name: '猕猴桃', radius: 66, points: 15, juice: 0x9bdc3c },
+  { key: 'watermelon', name: '西瓜', radius: 108, points: 10, juice: 0xff3b4a },
+  { key: 'coconut', name: '椰子', radius: 90, points: 10, juice: 0xf4fbff },
+  { key: 'pineapple', name: '菠萝', radius: 100, points: 10, juice: 0xffd93b },
+  { key: 'mango', name: '芒果', radius: 84, points: 10, juice: 0xffab1f },
+  { key: 'orange', name: '橙子', radius: 80, points: 10, juice: 0xff9a1f },
+  { key: 'apple', name: '苹果', radius: 80, points: 10, juice: 0xffefb0 },
+  { key: 'peach', name: '桃子', radius: 80, points: 10, juice: 0xffb06a },
+  { key: 'pear', name: '梨', radius: 82, points: 10, juice: 0xf0f0a0 },
+  { key: 'banana', name: '香蕉', radius: 88, points: 10, juice: 0xffee90 },
+  { key: 'lemon', name: '柠檬', radius: 72, points: 15, juice: 0xffe94a },
+  { key: 'kiwi', name: '猕猴桃', radius: 70, points: 15, juice: 0x9bdc3c },
+  { key: 'strawberry', name: '草莓', radius: 72, points: 15, juice: 0xff2d3f },
+  // 美国特色水果：原产北美，或以加州、华盛顿州等地出产闻名。
+  { key: 'blueberry', name: '蓝莓', radius: 70, points: 15, juice: 0x6a5cff },
+  { key: 'cranberry', name: '蔓越莓', radius: 68, points: 15, juice: 0xe0143c },
+  { key: 'grape', name: '康科德葡萄', radius: 88, points: 10, juice: 0x9a4dff },
+  { key: 'pawpaw', name: '泡泡果', radius: 80, points: 15, juice: 0xffd66a },
+  { key: 'cherry', name: '车厘子', radius: 84, points: 15, juice: 0xc8102e },
+  { key: 'avocado', name: '加州牛油果', radius: 82, points: 10, juice: 0xb7d84b },
 ];
 
 /** 限时模式里偶尔出现的特殊水果，切中后立即生效。 */
@@ -42,7 +57,7 @@ export const SPECIALS: Record<SpecialKey, FruitSpec & { effect: string }> = {
   double: { key: 'double', name: '双倍果', radius: 76, points: 10, juice: 0xb98cff, effect: '双倍得分！' },
 };
 /** 限时模式最后出场的巨型水果，可以反复切。 */
-export const GIANT: FruitSpec = { key: 'giant', name: '巨型石榴', radius: 170, points: 5, juice: 0xff2f55 };
+export const GIANT: FruitSpec = { key: 'giant', name: '巨型南瓜', radius: 170, points: 5, juice: 0xff9a2e };
 export const ALL_FRUITS: readonly FruitSpec[] = [...FRUITS, ...Object.values(SPECIALS), GIANT];
 
 export const BOMB_RADIUS = 74;

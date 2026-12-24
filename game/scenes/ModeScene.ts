@@ -4,7 +4,7 @@ import type { RemoteKey } from '../platform/keys';
 import { BaseScene, CENTER_X } from './BaseScene';
 
 const ORDER: readonly GameMode[] = ['classic', 'timed', 'frenzy'];
-const ICON: Record<GameMode, string> = { classic: 'watermelon', timed: 'golden', frenzy: 'orange' };
+const ICON: Record<GameMode, string> = { classic: 'watermelon', timed: 'golden', frenzy: 'blueberry' };
 
 export class ModeScene extends BaseScene {
   constructor() {
@@ -20,12 +20,13 @@ export class ModeScene extends BaseScene {
       const x = CENTER_X + (i - 1) * 540;
       const spec = MODES[mode];
       this.panel(x, 520, 490, 560);
-      this.image(x, 360, ICON[mode]);
-      this.text(x, 535, spec.summary, 36, { color: '#d8fbff', align: 'center', lineSpacing: 10 });
+      const icon = this.image(x, 365, ICON[mode]).setDisplaySize(290, 290);
+      this.tweens.add({ targets: icon, angle: 14, y: 352, duration: 1400 + i * 150, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.text(x, 535, spec.summary, 33, { color: '#fff1d6', align: 'center', lineSpacing: 10 });
       const best = storage.stats({ mode, players }).bestScore;
       this.text(x, 640, best > 0 ? `最高分 ${best}` : '还没有成绩', 34, { color: '#ffe9a8' });
       this.button({
-        x, y: 730, width: 400, height: 100, fontSize: 46, primary: true, label: spec.label,
+        x, y: 730, width: 400, height: 100, fontSize: 46, primary: true, label: spec.label, fruit: { key: ICON[mode], sprite: icon },
         onPress: () => this.play({ mode, players }),
       });
     });

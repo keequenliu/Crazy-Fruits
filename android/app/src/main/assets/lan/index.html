@@ -70,10 +70,12 @@ const CAMERA = { idle: '未使用', requesting_permission: '等待授权', permi
 const SETTINGS = [
   ['difficulty', '游戏难度', LEVELS],
   ['sensitivity', '体感灵敏度', { low: '低', medium: '中', high: '高' }],
+  ['music', '背景音乐', { mix: '全部随机', sport: '动感', kungfu: '功夫', off: '关' }],
+  ['background', '背景', { dojo: '木板道场', bamboo: '竹林晨光', ink: '水墨山河', beach: '夏日海滩', canyon: '大峡谷日落', neon: '霓虹都市', random: '每次随机' }],
   ['sound', '音效', { true: '开', false: '关' }],
   ['mirror', '左右镜像', { true: '开', false: '关' }],
 ];
-const DEFAULTS = { difficulty: 'normal', sensitivity: 'medium', sound: true, mirror: true };
+const DEFAULTS = { difficulty: 'normal', sensitivity: 'medium', music: 'mix', background: 'dojo', sound: true, mirror: true };
 const view = { mode: 'classic', players: '1' };
 let code = location.hash.slice(1) || sessionStorage.getItem('code') || '';
 let results = [];
@@ -128,7 +130,7 @@ function drawSettings(current) {
     select.onchange = () => attempt(async () => {
       const value = select.value === 'true' ? true : select.value === 'false' ? false : select.value;
       await api('PUT', '/api/settings', { [key]: value });
-      say(`已修改“${name}”${key === 'difficulty' ? '，下一局生效' : ''}`);
+      say(`已修改“${name}”${key === 'difficulty' ? '，下一局生效' : key === 'background' ? '，电视换页面时生效' : ''}`);
     });
     label.append(select);
     return label;

@@ -1,109 +1,96 @@
-type Wave = OscillatorType;
+import { SFX } from '../assets/files';
 
-/** 音效全部实时合成，不需要音频文件。 */
+/** 五声音阶的半音数：连击越高音越高，怎么叠都和谐。 */
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const WHOOSH_GAP_MS = 170;
+
+export interface PlayOptions {
+  gain?: number;
+  rate?: number;
+  delay?: number;
+}
+
+/** 音效播放，以及音效和音乐共用的 AudioContext。 */
 export class AudioManager {
   enabled = true;
-  private ctx: AudioContext | null = null;
-  private noise: AudioBuffer | null = null;
+  readonly ctx = new AudioContext();
+  private readonly out = this.ctx.createGain();
+  private readonly buffers = new Map<string, AudioBuffer>();
+  private lastWhoosh = -Infinity;
+
+  constructor() {
+    // 四只手同时切时声音会叠加，压一下避免爆音。
+    const limiter = this.ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.ratio.value = 8;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+    this.out.connect(limiter).connect(this.ctx.destination);
+    // 浏览器要求用户操作后才能出声；电视应用里没有这个限制。
+    const wake = () => void this.ctx.resume();
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    for (const [name, url] of Object.entries(SFX)) void this.load(name, url);
+  }
 
   slice(combo: number): void {
-    this.hiss(0.16, 5200, 900, 0.35);
-    this.hiss(0.22, 900, 260, 0.4, 0.03);
-    if (combo >= 3) this.tone(440 * Math.pow(2, Math.min(combo, 14) / 12), 0.18, 'triangle', 0.18, 0.02);
+    this.play(`splat-${1 + Math.floor(Math.random() * 3)}`, { rate: 0.92 + Math.random() * 0.2 });
+    if (combo >= 3) {
+      const step = SCALE[Math.min(combo - 3, SCALE.length - 1)];
+      this.play('combo', { rate: Math.pow(2, step / 12), gain: 0.8, delay: 0.03 });
+    }
   }
 
-  bomb(): void {
-    this.hiss(0.7, 1400, 60, 0.9);
-    this.tone(110, 0.6, 'sawtooth', 0.35, 0, 30);
+  whoosh(): void {
+    const now = performance.now();
+    if (now - this.lastWhoosh < WHOOSH_GAP_MS) return;
+    this.lastWhoosh = now;
+    this.play(`whoosh-${1 + Math.floor(Math.random() * 3)}`, { rate: 0.9 + Math.random() * 0.25, gain: 0.8 });
   }
 
-  miss(): void {
-    this.tone(300, 0.28, 'square', 0.1, 0, 130);
-  }
-
-  move(): void {
-    this.tone(620, 0.06, 'triangle', 0.12);
-  }
-
-  confirm(): void {
-    this.tone(660, 0.1, 'triangle', 0.18);
-    this.tone(990, 0.16, 'triangle', 0.18, 0.08);
-  }
-
-  tick(): void {
-    this.tone(520, 0.12, 'square', 0.1);
-  }
-
-  go(): void {
-    this.tone(1040, 0.35, 'square', 0.12);
-  }
-
-  over(): void {
-    [523, 440, 349, 262].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.22, i * 0.18));
-  }
-
-  fanfare(): void {
-    [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.22, i * 0.12));
-  }
+  bomb = () => this.play('bomb');
+  miss = () => this.play('miss');
+  move = () => this.play('move');
+  confirm = () => this.play('confirm');
+  tick = () => this.play('tick');
+  go = () => this.play('go');
+  over = () => this.play('over');
+  fanfare = () => this.play('fanfare');
+  bonus = () => this.play('bonus');
+  freeze = () => this.play('freeze');
 
   suspend(): void {
-    void this.ctx?.suspend();
+    void this.ctx.suspend();
   }
 
   resume(): void {
-    void this.ctx?.resume();
+    void this.ctx.resume();
   }
 
-  private context(): AudioContext | null {
-    if (!this.enabled) return null;
-    if (!this.ctx) {
-      this.ctx = new AudioContext();
-      const len = this.ctx.sampleRate;
-      this.noise = this.ctx.createBuffer(1, len, len);
-      const data = this.noise.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  private async load(name: string, url: string): Promise<void> {
+    try {
+      this.buffers.set(name, await decode(this.ctx, url));
+    } catch (e) {
+      // 缺一个音效不影响玩。
+      console.warn(`音效 ${name} 加载失败`, e);
     }
-    // 浏览器要求用户操作后才能出声，未恢复时直接跳过，免得声音堆积。
-    if (this.ctx.state !== 'running') {
-      void this.ctx.resume();
-      return null;
-    }
-    return this.ctx;
   }
 
-  private tone(freq: number, dur: number, type: Wave, gain: number, delay = 0, endFreq = freq): void {
-    const ctx = this.context();
-    if (!ctx) return;
-    const t = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t);
-    osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
-    osc.connect(this.envelope(ctx, t, dur, gain));
-    osc.start(t);
-    osc.stop(t + dur);
+  private play(name: string, { gain = 1, rate = 1, delay = 0 }: PlayOptions = {}): void {
+    const buffer = this.buffers.get(name);
+    // 未恢复时直接跳过，免得声音堆积。
+    if (!this.enabled || !buffer || this.ctx.state !== 'running') return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.out);
+    src.start(this.ctx.currentTime + delay);
   }
+}
 
-  private hiss(dur: number, from: number, to: number, gain: number, delay = 0): void {
-    const ctx = this.context();
-    if (!ctx) return;
-    const t = ctx.currentTime + delay;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(from, t);
-    filter.frequency.exponentialRampToValueAtTime(to, t + dur);
-    src.connect(filter).connect(this.envelope(ctx, t, dur, gain));
-    src.start(t, Math.random() * 0.3);
-    src.stop(t + dur);
-  }
-
-  private envelope(ctx: AudioContext, t: number, dur: number, gain: number): GainNode {
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    g.connect(ctx.destination);
-    return g;
-  }
+export async function decode(ctx: AudioContext, url: string): Promise<AudioBuffer> {
+  const response = await fetch(url);
+  return ctx.decodeAudioData(await response.arrayBuffer());
 }

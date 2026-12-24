@@ -26,14 +26,14 @@ export class AchievementsScene extends BaseScene {
       const ok = isDone(a, progress);
       this.panel(x, y, 405, 155, ok ? 0.75 : 0.4);
       this.text(x, y - 42, ok ? `★ ${a.name}` : a.name, 38, { fontStyle: 'bold', color: ok ? '#ffe14d' : '#ffffff' });
-      this.text(x, y + 6, a.hint, 28, { color: '#d8fbff' });
+      this.text(x, y + 6, a.hint, 28, { color: '#fff1d6' });
       const ratio = Math.min(1, a.value(progress) / a.goal);
       this.add.graphics()
         .fillStyle(0x000000, 0.4).fillRoundedRect(x - 170, y + 40, 340, 16, 8)
         .fillStyle(ok ? 0xffe14d : 0x4fe3ff, 1).fillRoundedRect(x - 170, y + 40, Math.max(16, 340 * ratio), 16, 8);
     });
 
-    this.text(CENTER_X, 800, '选择刀光（单人游戏时使用）', 34, { color: '#d8fbff' });
+    this.text(CENTER_X, 800, '选择刀光（单人游戏时使用）', 34, { color: '#fff1d6' });
     BLADES.forEach((blade, i) => {
       const unlocked = isUnlocked(blade, progress);
       const need = ACHIEVEMENTS.find((a) => a.key === blade.achievement);

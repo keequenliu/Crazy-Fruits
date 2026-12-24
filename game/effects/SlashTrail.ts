@@ -4,7 +4,7 @@ import type { TrailPoint } from '../gesture/HandTracker';
 
 const STEPS = 5;
 
-/** 刀光：把轨迹点平滑后画成头粗尾细的光带，随时间变淡。 */
+/** 刀光：外圈柔光、中间彩色刃、白色刀芯三层，头宽尾尖，随时间变细变淡。 */
 export class SlashTrail {
   private readonly g: Phaser.GameObjects.Graphics;
 
@@ -21,9 +21,12 @@ export class SlashTrail {
     this.g.clear();
     if (trail.length < 2) return;
     const points = this.smooth(trail);
-    const alpha = Math.max(0, 1 - (now - trail[trail.length - 1].at) / this.lifeMs);
-    this.ribbon(points, this.width, this.color, 0.75 * alpha);
-    this.ribbon(points, this.width * 0.42, 0xffffff, 0.95 * alpha);
+    const life = Math.max(0, 1 - (now - trail[trail.length - 1].at) / this.lifeMs);
+    const width = this.width * (0.45 + 0.55 * life);
+    this.ribbon(points, width * 2.3, this.color, 0.16 * life);
+    this.ribbon(points, width * 1.5, this.color, 0.3 * life);
+    this.ribbon(points, width, this.color, 0.9 * life);
+    this.ribbon(points, width * 0.5, 0xffffff, life);
   }
 
   private smooth(trail: readonly TrailPoint[]): Point[] {
@@ -45,8 +48,8 @@ export class SlashTrail {
       const b = points[Math.min(last, i + 1)];
       const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const t = i / last;
-      // 尾部收尖，头部最后一小段也收圆。
-      const half = (width / 2) * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.62);
+      // 从尾到头逐渐变宽，最后一小段收成刀尖。
+      const half = (width / 2) * Math.pow(t, 0.75) * Math.min(1, (1 - t) * 9 + 0.12);
       const nx = (-(b.y - a.y) / len) * half;
       const ny = ((b.x - a.x) / len) * half;
       left.push({ x: points[i].x + nx, y: points[i].y + ny });

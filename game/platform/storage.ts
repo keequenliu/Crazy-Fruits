@@ -1,5 +1,6 @@
 import { BLADES } from '../../shared/config/blades';
 import { DEFAULT_SETTINGS } from '../../shared/config/game';
+import { BACKGROUNDS } from '../../shared/config/themes';
 import type { NativeApi, Storage } from '../../shared/interfaces/platform';
 import type { GameResult, GameStats, ResultGroup, Settings } from '../../shared/types/game';
 
@@ -64,6 +65,8 @@ const byScore = (a: GameResult, b: GameResult) => b.score - a.score || b.playedA
 
 const ALLOWED: { [K in keyof Settings]: readonly Settings[K][] } = {
   sound: [true, false],
+  music: ['mix', 'sport', 'kungfu', 'off'],
+  background: [...BACKGROUNDS.map((b) => b.key), 'random'],
   difficulty: ['easy', 'normal', 'hard'],
   sensitivity: ['low', 'medium', 'high'],
   mirror: [true, false],

@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { ACHIEVEMENTS, isDone, readProgress } from '../../shared/config/achievements';
-import { ALL_FRUITS, GAME_HEIGHT, GAME_WIDTH, MODES, RULES, SPECIALS } from '../../shared/config/game';
+import { GAME_HEIGHT, GAME_WIDTH, MODES, RULES, SPECIALS } from '../../shared/config/game';
 import type { GameMode, ResultGroup } from '../../shared/types/game';
 import { HANDS, type HandId } from '../../shared/types/motion';
 import { GameSession, type GameEvent, type Target } from '../core/GameSession';
+import { backgroundSpec } from '../effects/Backdrop';
+import { juiceOf } from '../effects/SliceEffects';
 import { DebugOverlay } from '../objects/DebugOverlay';
 import { HAND_COLOR, HandCursors } from '../objects/HandCursors';
 import { PlayerShadow } from '../objects/PlayerShadow';
@@ -18,9 +20,10 @@ const COUNTDOWN_STEP_MS = 700;
 const LOST_MS = 1500;
 const MAX_STEP_MS = 50;
 const OVER_HOLD_MS = 1500;
-const JUICE = new Map(ALL_FRUITS.map((f) => [f.key, f.juice]));
+const SPECIAL_KEYS: ReadonlySet<string> = new Set(Object.keys(SPECIALS));
 
 export class GameScene extends BaseScene {
+  protected override readonly mood = 'game';
   private mode: GameMode = 'classic';
   private session!: GameSession;
   private timerText: Phaser.GameObjects.Text | null = null;
@@ -41,7 +44,11 @@ export class GameScene extends BaseScene {
   private bigText!: Phaser.GameObjects.Text;
   private handText: Record<HandId, Phaser.GameObjects.Text>[] = [];
   private overlay: Phaser.GameObjects.GameObject[] = [];
-  private drops!: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** 平面墙背景上，水果投下的影子。 */
+  private shadows = new Map<number, Phaser.GameObjects.Image>();
+  private halos = new Map<number, Phaser.GameObjects.Image>();
+  private multiText: Phaser.GameObjects.Text | null = null;
+  private fuse!: Phaser.GameObjects.Particles.ParticleEmitter;
 
   constructor() {
     super('Game');
@@ -53,21 +60,25 @@ export class GameScene extends BaseScene {
     const { settings, storage, input, gesture } = this.services;
     this.session = new GameSession(this.mode, settings.difficulty);
     this.sprites = new Map();
+    this.shadows = new Map();
+    this.halos = new Map();
+    this.multiText = null;
     this.overlay = [];
     gesture.takeSlashes();
 
-    this.drops = this.add
-      .particles(0, 0, 'drop', {
-        speed: { min: 180, max: 760 },
-        angle: { min: 0, max: 360 },
-        scale: { start: 1.1 / this.renderScale, end: 0 },
-        lifespan: { min: 350, max: 800 },
-        gravityY: 1100,
+    // 引信火花，跟着每个炸弹走。
+    this.fuse = this.add
+      .particles(0, 0, 'glow', {
+        speed: { min: 40, max: 190 },
+        scale: { start: 0.17 / this.renderScale, end: 0 },
+        lifespan: { min: 120, max: 340 },
+        tint: [0xfff3b0, 0xffb52e, 0xff6a1f],
+        blendMode: Phaser.BlendModes.ADD,
         emitting: false,
       })
-      .setDepth(20);
+      .setDepth(11);
 
-    this.text(60, 58, '得分', 34, { color: '#d8fbff' }).setOrigin(0, 0.5).setDepth(60);
+    this.text(60, 58, '得分', 34, { color: '#fff1d6' }).setOrigin(0, 0.5).setDepth(60);
     this.scoreText = this.title(56, 126, '0', 92, '#ffffff').setOrigin(0, 0.5).setDepth(60);
     this.text(60, 200, `最高 ${storage.stats(this.group).bestScore}`, 30, { color: '#ffe9a8' }).setOrigin(0, 0.5).setDepth(60);
     this.timerText = this.session.timer
@@ -76,10 +87,10 @@ export class GameScene extends BaseScene {
     this.hearts = Array.from({ length: this.session.lives?.max ?? 0 }, (_, i) =>
       this.image(GAME_WIDTH - 80 - i * 74, 80, 'heart').setDepth(60),
     );
-    this.text(60, 245, MODES[this.mode].label, 30, { color: '#d8fbff' }).setOrigin(0, 0.5).setDepth(60);
+    this.text(60, 245, MODES[this.mode].label, 30, { color: '#fff1d6' }).setOrigin(0, 0.5).setDepth(60);
     this.comboText = this.title(CENTER_X, 120, '', 84).setDepth(60);
     this.bigText = this.title(CENTER_X, CENTER_Y, '', 260).setDepth(80);
-    this.text(GAME_WIDTH - 60, GAME_HEIGHT - 50, '按“返回”暂停', 30, { color: '#d8fbff' })
+    this.text(GAME_WIDTH - 60, GAME_HEIGHT - 50, '按“返回”暂停', 30, { color: '#fff1d6' })
       .setOrigin(1, 0.5)
       .setDepth(60);
     const status = (x: number) => this.text(x, GAME_HEIGHT - 50, '', 32).setOrigin(0, 0.5).setDepth(60);
@@ -93,6 +104,8 @@ export class GameScene extends BaseScene {
 
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => input.pointer({ x: p.worldX, y: p.worldY }));
     this.services.onBackground = () => this.pause();
+    this.services.music.onTrack = (track) => this.showTrack(track.name);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (this.services.music.onTrack = null));
     this.startCountdown();
   }
 
@@ -101,6 +114,7 @@ export class GameScene extends BaseScene {
     const { gesture, input } = this.services;
     gesture.tick(now);
     const slashes = gesture.takeSlashes();
+    if (slashes.length > 0 && this.phase === 'playing') this.services.audio.whoosh();
 
     if (this.phase === 'countdown') this.stepCountdown(delta);
     if (this.phase === 'playing') {
@@ -118,7 +132,7 @@ export class GameScene extends BaseScene {
       if (this.overMs >= OVER_HOLD_MS) this.finish();
     }
 
-    for (const t of this.session.targets) this.sprites.get(t.id)?.setPosition(t.x, t.y).setRotation(t.rotation);
+    this.moveSprites(now);
     this.shadow.update(now);
     this.cursors.update(now, delta);
     if (this.phase === 'paused') this.selectByHand(this.cursors, now);
@@ -176,9 +190,10 @@ export class GameScene extends BaseScene {
   }
 
   private showOverlay(title: string, hint: string): void {
+    this.services.music.duck(true);
     this.bigText.setText('');
     this.overlay = [
-      this.add.rectangle(CENTER_X, CENTER_Y, GAME_WIDTH, GAME_HEIGHT, 0x02161d, 0.72).setDepth(45),
+      this.add.rectangle(CENTER_X, CENTER_Y, GAME_WIDTH, GAME_HEIGHT, 0x140803, 0.72).setDepth(45),
       this.title(CENTER_X, 330, title, 120).setDepth(50),
       this.text(CENTER_X, 470, hint, 44).setDepth(50),
     ];
@@ -193,6 +208,7 @@ export class GameScene extends BaseScene {
   }
 
   private resumePlay(): void {
+    this.services.music.duck(false);
     this.clearButtons();
     this.overlay.forEach((o) => o.destroy());
     this.overlay = [];
@@ -216,31 +232,44 @@ export class GameScene extends BaseScene {
 
   // —— 表现 ——
 
+  private showTrack(name: string): void {
+    const label = this.text(CENTER_X, GAME_HEIGHT - 50, `♪ ${name}`, 32, { color: '#ffe9a8', stroke: '#2a1003', strokeThickness: 5 }).setDepth(60).setAlpha(0);
+    this.tweens.add({ targets: label, alpha: 1, duration: 400, hold: 3200, yoyo: true, onComplete: () => label.destroy() });
+  }
+
   private handle(events: readonly GameEvent[]): void {
     const { audio } = this.services;
     for (const e of events) {
       switch (e.type) {
         case 'spawn':
-          this.sprites.set(e.target.id, this.image(e.target.x, e.target.y, e.target.type).setDepth(10));
+          this.addSprite(e.target);
           break;
         case 'slice':
           this.showSlice(e.target, e.angle, e.gained);
           this.scoreText.setText(String(this.session.score.score));
           audio.slice(e.combo);
-          if (e.critical) this.floatText(e.target.x, e.target.y + 70, '暴击！', '#ff9b3d');
+          if (e.critical) {
+            this.floatText(e.target.x, e.target.y + 70, '暴击！', '#ff9b3d');
+            this.effects.burst(e.target.x, e.target.y, 0xffc24a);
+            audio.bonus();
+          }
           break;
         case 'multi':
-          this.floatText(e.target.x, e.target.y + 70, `一刀 ${e.count} 切 +${e.gained}`, '#ffe14d');
+          // 一刀切得越多数字越大，只留最新的一条，避免叠字。
+          this.multiText?.destroy();
+          this.multiText = this.floatText(e.target.x, e.target.y + 90, `一刀 ${e.count} 切 +${e.gained}`, '#ffe14d', 72);
           this.scoreText.setText(String(this.session.score.score));
           break;
         case 'special':
           this.announce(SPECIALS[e.special].effect);
-          audio.fanfare();
+          this.effects.burst(CENTER_X, 330, SPECIALS[e.special].juice, 40);
+          if (e.special === 'freeze') audio.freeze();
+          else audio.bonus();
           break;
         case 'life':
           this.refreshHearts();
           this.announce('补一颗心！');
-          audio.fanfare();
+          audio.bonus();
           break;
         case 'finale':
           this.announce('疯狂切！');
@@ -253,10 +282,7 @@ export class GameScene extends BaseScene {
           break;
         case 'bomb':
           this.dropSprite(e.target);
-          this.cameras.main.shake(320, 0.014);
-          this.cameras.main.flash(260, 255, 90, 60);
-          this.drops.setParticleTint(0xff7a2e);
-          this.drops.explode(36, e.target.x, e.target.y);
+          this.effects.explode(e.target.x, e.target.y);
           this.floatText(e.target.x, e.target.y, this.session.timer ? `砰！-${RULES.bombPenaltyMs / 1000} 秒` : '砰！', '#ff6b5e');
           this.refreshHearts();
           audio.bomb();
@@ -274,52 +300,53 @@ export class GameScene extends BaseScene {
           this.bigText.setText(this.session.timer ? '时间到！' : '游戏结束').setFontSize(200).setScale(0.6);
           this.tweens.add({ targets: this.bigText, scale: 1, duration: 420, ease: 'Back.easeOut' });
           audio.over();
+          this.services.music.duck(true);
           break;
       }
     }
   }
 
+  private addSprite(t: Target): void {
+    this.sprites.set(t.id, this.image(t.x, t.y, t.type).setDepth(10));
+    if (backgroundSpec(this.services.background).wall) {
+      this.shadows.set(t.id, this.image(t.x, t.y, 'glow').setTint(0x000000).setAlpha(0.5).setDepth(2));
+    }
+    const glow = t.kind === 'bomb' ? 0xff2a1a : SPECIAL_KEYS.has(t.type) || t.kind === 'giant' ? juiceOf(t.type) : null;
+    if (glow !== null) this.halos.set(t.id, this.image(t.x, t.y, 'glow').setTint(glow).setBlendMode(Phaser.BlendModes.ADD).setDepth(9));
+  }
+
+  private moveSprites(now: number): void {
+    const unit = 1 / this.renderScale;
+    for (const t of this.session.targets) {
+      this.sprites.get(t.id)?.setPosition(t.x, t.y).setRotation(t.rotation);
+      this.shadows.get(t.id)?.setPosition(t.x + 34, t.y + 46).setScale((unit * t.radius * 2.5) / 256);
+      const pulse = 0.5 + 0.5 * Math.sin(now / (t.kind === 'bomb' ? 75 : 190));
+      this.halos.get(t.id)?.setPosition(t.x, t.y).setScale((unit * t.radius * (3.6 + pulse * 0.5)) / 256).setAlpha(0.45 + pulse * 0.35);
+      if (t.kind === 'bomb' && this.phase === 'playing') {
+        // 引信头在炸弹贴图正上方。
+        const r = t.radius * 1.21;
+        this.fuse.emitParticleAt(t.x + Math.sin(t.rotation) * r, t.y - Math.cos(t.rotation) * r, 1);
+      }
+    }
+  }
+
   private dropSprite(target: Target): void {
-    this.sprites.get(target.id)?.destroy();
-    this.sprites.delete(target.id);
+    for (const layer of [this.sprites, this.shadows, this.halos]) {
+      layer.get(target.id)?.destroy();
+      layer.delete(target.id);
+    }
   }
 
   private showSlice(t: Target, angle: number, gained: number | null): void {
     this.dropSprite(t);
-    const juice = JUICE.get(t.type) ?? 0xffffff;
-    const splat = this.image(t.x, t.y, 'splat').setTint(juice).setAlpha(0.85).setRotation(angle).setDepth(1);
-    splat.setScale((splat.scale * t.radius) / 80);
-    this.tweens.add({ targets: splat, alpha: 0, duration: 1400, onComplete: () => splat.destroy() });
-
-    this.drops.setParticleTint(juice);
-    this.drops.explode(16, t.x, t.y);
-
-    // 两半沿切线的垂直方向分开，再一起落下。
-    for (const side of [-1, 1]) {
-      const half = this.image(t.x, t.y, `${t.type}-${side < 0 ? 'top' : 'bottom'}`).setRotation(angle).setDepth(12);
-      const nx = -Math.sin(angle) * side;
-      const ny = Math.cos(angle) * side;
-      const vx = t.vx * 0.5 + nx * 230;
-      const vy = Math.min(t.vy * 0.4, 0) + ny * 230 - 120;
-      const life = 1.4;
-      const pos = { s: 0 };
-      this.tweens.add({
-        targets: pos,
-        s: life,
-        duration: life * 1000,
-        onUpdate: () => {
-          const { s } = pos;
-          half.setPosition(t.x + vx * s, t.y + vy * s + 800 * s * s).setRotation(angle + side * 1.8 * s);
-        },
-        onComplete: () => half.destroy(),
-      });
-    }
+    this.effects.slice({ ...t, key: t.type }, angle, t.kind === 'giant');
     if (gained !== null) this.floatText(t.x, t.y - t.radius, `+${gained}`, '#ffffff');
   }
 
-  private floatText(x: number, y: number, content: string, color: string): void {
-    const label = this.title(x, y, content, 58, color).setDepth(30);
+  private floatText(x: number, y: number, content: string, color: string, size = 58): Phaser.GameObjects.Text {
+    const label = this.title(x, y, content, size, color).setDepth(30);
     this.tweens.add({ targets: label, y: y - 110, alpha: 0, duration: 850, onComplete: () => label.destroy() });
+    return label;
   }
 
   private refreshHearts(): void {
@@ -351,8 +378,9 @@ export class GameScene extends BaseScene {
       sprite.setScale(base * (1.12 + count * 0.004));
       this.tweens.add({ targets: sprite, scale: base * (1 + count * 0.004), duration: 120 });
     }
-    this.drops.setParticleTint(JUICE.get(t.type) ?? 0xffffff);
-    this.drops.explode(10, t.x + Math.cos(angle) * 60, t.y + Math.sin(angle) * 60);
+    const juice = juiceOf(t.type);
+    this.effects.spray(t.x + Math.cos(angle) * 60, t.y + Math.sin(angle) * 60, juice, 14);
+    this.effects.cut(t.x, t.y, angle, t.radius);
     this.cameras.main.shake(70, 0.004);
     this.comboText.setText(`${count} 刀！`);
   }
@@ -363,7 +391,7 @@ export class GameScene extends BaseScene {
     if (!giant) return;
     this.dropSprite(giant);
     this.showSlice(giant, 0.3, null);
-    this.drops.explode(60, giant.x, giant.y);
+    this.effects.burst(giant.x, giant.y, 0xffb347, 60);
     this.cameras.main.shake(300, 0.01);
   }
 
@@ -392,7 +420,7 @@ export class GameScene extends BaseScene {
   private refreshHands(): void {
     const { input, gesture } = this.services;
     if (input.mode === 'manual') {
-      this.handText[0].left.setText('遥控器 / 鼠标模式').setColor('#d8fbff');
+      this.handText[0].left.setText('遥控器 / 鼠标模式').setColor('#fff1d6');
       return;
     }
     gesture.players.forEach((player, i) => {

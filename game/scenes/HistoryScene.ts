@@ -28,7 +28,7 @@ export class HistoryScene extends BaseScene {
     if (results.length === 0) {
       this.text(CENTER_X, 570, '还没有成绩，先去玩一局吧', 48);
     } else {
-      this.row(315, ['名次', '得分', '切中', '连击', '难度', '时间', '来自'], '#d8fbff', 34);
+      this.row(315, ['名次', '得分', '切中', '连击', '难度', '时间', '来自'], '#fff1d6', 34);
       results.forEach((r, i) =>
         this.row(
           380 + i * 62,
