@@ -16,6 +16,7 @@ adb logcat -d > "$out/logcat.txt"
 grep -E "PoseTiming|PoseRunner|GameRender" "$out/logcat.txt" || true
 if grep -q '^OK (' "$out/result.txt"; then exit 0; fi
 # 同样的报错只留第一次出现的，最早的往往才是原因。
-grep -E 'AndroidRuntime|MotionPipeline|chromium|TestRunner|EGL|OpenGL|gralloc|emugl|goldfish|cr_' "$out/logcat.txt" | grep -v 'E TestRunner: .at ' |
+app=$(grep -oE 'Start proc [0-9]+:com.crazyfruits.tv/' "$out/logcat.txt" | grep -oE '[0-9]+' | sort -u | paste -sd '|')
+grep -E "chromium|AndroidRuntime| (${app:-none}) .* [EWF] " "$out/logcat.txt" | grep -v 'E TestRunner: .at ' |
   awk '{ key = $0; sub(/^.{33}/, "", key); if (!(key in seen)) { seen[key] = 1; print } }' | cut -c 1-400 | head -150
 exit 1

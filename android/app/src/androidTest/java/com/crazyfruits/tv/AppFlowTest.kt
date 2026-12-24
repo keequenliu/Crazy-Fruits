@@ -91,6 +91,7 @@ class AppFlowTest {
     fun phonePageWorksWhileGameIsShown() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitFor(scenario, "window.__game && __game.scene.isActive('Menu')")
+            evaluate(scenario, CATCH_ERRORS)
             evaluate(scenario, "CrazyFruitsNative.setLanEnabled(true)")
             waitFor(scenario, "JSON.parse(CrazyFruitsNative.lanState()).enabled")
             val code = evaluate(scenario, "JSON.parse(CrazyFruitsNative.lanState()).code").trim('"')
@@ -105,7 +106,7 @@ class AppFlowTest {
             // 网页自己不能联网。
             evaluate(scenario, "fetch('http://127.0.0.1:${LanService.PORT}/').then(()=>window.__net='open',()=>window.__net='blocked')")
             waitFor(scenario, "window.__net === 'blocked'")
-            evaluate(scenario, "__game.scene.getScenes(true)[0].scene.start('Network')")
+            evaluate(scenario, "(__game.scene.getScenes(true)[0].scene.start('Network'), 0)")
             waitFor(scenario, "__game.scene.isActive('Network')")
             gameScreenshot(scenario, "network")
             evaluate(scenario, "CrazyFruitsNative.setLanEnabled(false)")
@@ -130,7 +131,7 @@ class AppFlowTest {
         val state = evaluate(
             scenario,
             "JSON.stringify([__game.scene.getScenes(true).map(s=>s.scene.key),__services.input.mode," +
-                "__services.input.status,__game.loop.actualFps,document.hasFocus(),navigator.userAgent])",
+                "__services.input.status,__game.loop.actualFps,__game.loop.running,__game.loop.frame,window.__errors,document.hasFocus(),navigator.userAgent])",
         )
         throw AssertionError("等待超时：$condition，当前状态 $state")
     }
@@ -150,6 +151,7 @@ class AppFlowTest {
 
     /** 摄像头和识别同时运行时，模拟器画得很慢；等游戏真的画了几帧再截图，并确认屏幕上有内容。 */
     private fun gameScreenshot(scenario: ActivityScenario<MainActivity>, name: String) {
+        evaluate(scenario, CATCH_ERRORS)
         evaluate(scenario, "window.__from = __game.loop.frame")
         val start = SystemClock.uptimeMillis()
         waitFor(scenario, "__game.loop.frame - window.__from >= 8")
@@ -159,6 +161,10 @@ class AppFlowTest {
         val colors = (1..200).map { shown.getPixel(shown.width * (it * 37 % 199 + 1) / 201, shown.height * it / 201) }.toSet()
         screenshot(name)
         assertTrue("$name 页面没有画出来", colors.size > 20)
+    }
+
+    private companion object {
+        const val CATCH_ERRORS = "window.__errors ? 0 : (window.__errors=[], window.addEventListener('error',e=>__errors.push(e.message+' '+(e.error&&e.error.stack))), 0)"
     }
 
     private fun screenshot(name: String) {
