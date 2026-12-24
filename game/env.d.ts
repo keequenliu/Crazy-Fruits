@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type { NativeApi, WebApi } from '../shared/interfaces/platform';
 
 declare global {

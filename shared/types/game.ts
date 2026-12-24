@@ -1,3 +1,4 @@
+import type { BackgroundChoice, MusicChoice } from '../config/themes';
 import type { BladeKey } from '../config/blades';
 
 export type GameMode = 'classic' | 'timed' | 'frenzy';
@@ -10,6 +11,9 @@ export type Rotation = 0 | 90 | 180 | 270;
 
 export interface Settings {
   sound: boolean;
+  /** 对局中的背景音乐风格；关闭时首页也不放。 */
+  music: MusicChoice;
+  background: BackgroundChoice;
   difficulty: Difficulty;
   sensitivity: Sensitivity;
   /** 画面左右镜像。正常情况下应开启：玩家向左挥，光标也向左。 */
