@@ -19,7 +19,11 @@ const option = <K extends keyof Settings>(o: Option<K>) => o as unknown as Optio
 const ON_OFF = [[true, '开'], [false, '关']] as const;
 
 const OPTIONS = [
-  option({ key: 'sound', name: '音效', hint: '', choices: ON_OFF }),
+  option({
+    key: 'music', name: '背景音乐', hint: '动感：电子、摇滚；功夫：笛子、琵琶、大鼓',
+    choices: [['mix', '全部随机'], ['sport', '动感'], ['kungfu', '功夫'], ['off', '关']],
+  }),
+  option({ key: 'sound', name: '音效', hint: '切水果、炸弹和按钮的声音', choices: ON_OFF }),
   option({
     key: 'difficulty', name: '游戏难度', hint: '越难水果越快、炸弹越多、心越少',
     choices: (['easy', 'normal', 'hard'] as const).map((d) => [d, DIFFICULTIES[d].label] as const),
@@ -56,19 +60,19 @@ export class SettingsScene extends BaseScene {
     this.enableHands();
     this.needsReload = false;
     const { settings, native } = this.services;
-    this.title(CENTER_X, 105, '设置', 90);
+    this.title(CENTER_X, 95, '设置', 84);
     const options = OPTIONS.filter((o) => native || !o.nativeOnly);
-    const step = 94;
-    const top = 235;
-    this.panel(CENTER_X, top + ((options.length - 1) * step) / 2, 1640, options.length * step + 24);
+    const step = 80;
+    const top = 225;
+    this.panel(CENTER_X, top + ((options.length - 1) * step) / 2, 1640, options.length * step + 30);
     const refresh: (() => void)[] = [];
     options.forEach((o, i) => {
       const y = top + i * step;
-      this.text(190, y, o.name, 42, { fontStyle: 'bold' }).setOrigin(0, 0.5);
-      this.text(480, y, o.hint, 30, { color: '#b9dfe6' }).setOrigin(0, 0.5);
+      this.text(190, y, o.name, 40, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      this.text(480, y, o.hint, 30, { color: '#ecd2a6' }).setOrigin(0, 0.5);
       const label = () => o.choices.find(([v]) => v === settings[o.key])?.[1] ?? '';
       const button = this.button({
-        x: 1560, y, width: 300, height: 72, fontSize: 36, label: label(),
+        x: 1560, y, width: 300, height: 68, fontSize: 34, label: label(),
         onPress: () => {
           const at = o.choices.findIndex(([v]) => v === settings[o.key]);
           this.services.update(o.key, o.choices[(at + 1) % o.choices.length][0]);
@@ -79,20 +83,23 @@ export class SettingsScene extends BaseScene {
       refresh.push(() => button.setLabel(label()));
     });
     this.services.onSettingsChanged = () => refresh.forEach((f) => f());
-    const back = { y: 1010, width: 420, height: 84, label: '返回首页', onPress: () => this.leave() };
-    if (native) {
-      this.button({ ...back, x: CENTER_X - 230, label: '网络设置', onPress: () => this.scene.start('Network') });
-      this.button({ ...back, x: CENTER_X + 230 });
-    } else this.button({ ...back, x: CENTER_X });
+    const actions: [string, () => void][] = [
+      ['换背景', () => this.leave('Background')],
+      ...(native ? [['网络设置', () => this.leave('Network')] as [string, () => void]] : []),
+      ['返回首页', () => this.leave('Menu')],
+    ];
+    actions.forEach(([label, onPress], i) =>
+      this.button({ x: CENTER_X + (i - (actions.length - 1) / 2) * 430, y: 1005, width: 400, height: 84, label, onPress }),
+    );
   }
 
   protected override onKey(key: RemoteKey): void {
-    if (key === 'back') this.leave();
+    if (key === 'back') this.leave('Menu');
     else super.onKey(key);
   }
 
-  private leave(): void {
+  private leave(to: string): void {
     if (this.needsReload) window.location.reload();
-    else this.scene.start('Menu');
+    else this.scene.start(to);
   }
 }

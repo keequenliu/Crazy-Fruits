@@ -43,10 +43,10 @@ describe('成就与刀光', () => {
     expect(BLADES.filter((x) => isUnlocked(x, none)).map((x) => x.key)).toEqual(['classic']);
     const some = readProgress(({ mode, players }) =>
       mode === 'timed' && players === 2
-        ? { games: 1, bestScore: 2500, totalSliced: 600, bestCombo: 16 }
+        ? { games: 1, bestScore: 2500, totalSliced: 600, bestCombo: 26 }
         : { games: 0, bestScore: 0, totalSliced: 0, bestCombo: 0 },
     );
-    expect(ACHIEVEMENTS.filter((x) => isDone(x, some)).map((x) => x.key)).toEqual(['first', 'duo', 'slice500', 'combo15', 'timed']);
+    expect(ACHIEVEMENTS.filter((x) => isDone(x, some)).map((x) => x.key)).toEqual(['first', 'duo', 'slice500', 'combo25', 'timed']);
     expect(BLADES.filter((x) => isUnlocked(x, some)).map((x) => x.key)).toEqual(['classic', 'flame', 'jade', 'gold']);
   });
 

@@ -5,6 +5,7 @@ import { BackgroundScene } from './scenes/BackgroundScene';
 import { BootScene } from './scenes/BootScene';
 import { CalibrationScene } from './scenes/CalibrationScene';
 import { GameScene } from './scenes/GameScene';
+import { HelpScene } from './scenes/HelpScene';
 import { HistoryScene } from './scenes/HistoryScene';
 import { MenuScene } from './scenes/MenuScene';
 import { AchievementsScene } from './scenes/AchievementsScene';
@@ -36,7 +37,7 @@ async function start(): Promise<void> {
     audio: { noAudio: true },
     banner: false,
     callbacks: { preBoot: (g) => g.registry.set('services', services) },
-    scene: [BootScene, MenuScene, ModeScene, CalibrationScene, GameScene, ResultScene, HistoryScene, SettingsScene, BackgroundScene, NetworkScene, AchievementsScene],
+    scene: [BootScene, MenuScene, ModeScene, CalibrationScene, GameScene, ResultScene, HistoryScene, SettingsScene, BackgroundScene, NetworkScene, HelpScene, AchievementsScene],
   });
   // 供自动化测试和现场排查使用。
   Object.assign(window, { __game: game, __services: services });

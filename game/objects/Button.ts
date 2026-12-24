@@ -12,6 +12,8 @@ export interface ButtonOptions {
   fontSize?: number;
   /** 按钮左侧的水果。挥手切开它等于按下按钮。 */
   icon?: string;
+  /** 页面上已有的一个水果，作用同 icon。 */
+  fruit?: { key: string; sprite: Phaser.GameObjects.Image };
   onPress: () => void;
 }
 
@@ -89,6 +91,7 @@ export class Button {
   private readonly bg: Phaser.GameObjects.Image;
   private readonly label: Phaser.GameObjects.Text;
   private readonly icon: Phaser.GameObjects.Image | null;
+  private readonly sliceable: Phaser.GameObjects.Image | null;
   private readonly w: number;
   private readonly h: number;
   private readonly primary: boolean;
@@ -128,7 +131,12 @@ export class Button {
       this.container.add(this.icon);
       scene.tweens.add({ targets: this.icon, angle: 10, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
-    this.fruit = icon ? { key: icon, x: x + iconX, y: y - 6, radius: iconRadius } : null;
+    this.sliceable = this.icon ?? options.fruit?.sprite ?? null;
+    if (icon) this.fruit = { key: icon, x: x + iconX, y: y - 6, radius: iconRadius };
+    else if (options.fruit) {
+      const { key, sprite } = options.fruit;
+      this.fruit = { key, x: sprite.x, y: sprite.y, radius: sprite.displayWidth / 2.6 };
+    } else this.fruit = null;
     this.zone = scene.add.zone(x, y, width, height).setInteractive({ useHandCursor: true }).setDepth(51);
   }
 
@@ -145,7 +153,7 @@ export class Button {
   }
 
   hideFruit(): void {
-    this.icon?.setVisible(false);
+    this.sliceable?.setVisible(false);
   }
 
   setFocused(focused: boolean): void {

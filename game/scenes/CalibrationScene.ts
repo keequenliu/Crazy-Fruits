@@ -58,7 +58,7 @@ export class CalibrationScene extends BaseScene {
     this.panel(CENTER_X, 480, 1240, 440);
     this.heading = this.text(CENTER_X, 350, '', 76, { fontStyle: 'bold' });
     this.hint = this.text(CENTER_X, 455, '', 42, {
-      color: '#d8fbff', align: 'center', wordWrap: { width: 1140, useAdvancedWrap: true },
+      color: '#fff1d6', align: 'center', wordWrap: { width: 1140, useAdvancedWrap: true },
     });
     this.panels = gesture.players.map((_, player) => {
       const y = data.players === 1 ? 610 : 570 + player * 75;

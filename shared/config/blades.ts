@@ -18,7 +18,7 @@ export const BLADES: readonly BladeSpec[] = [
   { key: 'flame', name: '烈焰', colors: { left: 0xff5a1f, right: 0xffa02e }, achievement: 'first' },
   { key: 'frost', name: '寒冰', colors: { left: 0x7fd8ff, right: 0xb9f1ff }, achievement: 'modes' },
   { key: 'jade', name: '翡翠', colors: { left: 0x2ee88a, right: 0xa8ff6b }, achievement: 'slice500' },
-  { key: 'gold', name: '黄金', colors: { left: 0xffd23c, right: 0xfff08a }, achievement: 'combo15' },
+  { key: 'gold', name: '黄金', colors: { left: 0xffd23c, right: 0xfff08a }, achievement: 'combo25' },
   { key: 'rainbow', name: '彩虹', colors: 'rainbow', achievement: 'slice3000' },
 ];
 

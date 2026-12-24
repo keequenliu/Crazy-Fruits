@@ -23,6 +23,7 @@ const OVER_HOLD_MS = 1500;
 const SPECIAL_KEYS: ReadonlySet<string> = new Set(Object.keys(SPECIALS));
 
 export class GameScene extends BaseScene {
+  protected override readonly mood = 'game';
   private mode: GameMode = 'classic';
   private session!: GameSession;
   private timerText: Phaser.GameObjects.Text | null = null;
@@ -75,7 +76,7 @@ export class GameScene extends BaseScene {
       })
       .setDepth(11);
 
-    this.text(60, 58, '得分', 34, { color: '#d8fbff' }).setOrigin(0, 0.5).setDepth(60);
+    this.text(60, 58, '得分', 34, { color: '#fff1d6' }).setOrigin(0, 0.5).setDepth(60);
     this.scoreText = this.title(56, 126, '0', 92, '#ffffff').setOrigin(0, 0.5).setDepth(60);
     this.text(60, 200, `最高 ${storage.stats(this.group).bestScore}`, 30, { color: '#ffe9a8' }).setOrigin(0, 0.5).setDepth(60);
     this.timerText = this.session.timer
@@ -84,10 +85,10 @@ export class GameScene extends BaseScene {
     this.hearts = Array.from({ length: this.session.lives?.max ?? 0 }, (_, i) =>
       this.image(GAME_WIDTH - 80 - i * 74, 80, 'heart').setDepth(60),
     );
-    this.text(60, 245, MODES[this.mode].label, 30, { color: '#d8fbff' }).setOrigin(0, 0.5).setDepth(60);
+    this.text(60, 245, MODES[this.mode].label, 30, { color: '#fff1d6' }).setOrigin(0, 0.5).setDepth(60);
     this.comboText = this.title(CENTER_X, 120, '', 84).setDepth(60);
     this.bigText = this.title(CENTER_X, CENTER_Y, '', 260).setDepth(80);
-    this.text(GAME_WIDTH - 60, GAME_HEIGHT - 50, '按“返回”暂停', 30, { color: '#d8fbff' })
+    this.text(GAME_WIDTH - 60, GAME_HEIGHT - 50, '按“返回”暂停', 30, { color: '#fff1d6' })
       .setOrigin(1, 0.5)
       .setDepth(60);
     const status = (x: number) => this.text(x, GAME_HEIGHT - 50, '', 32).setOrigin(0, 0.5).setDepth(60);
@@ -103,7 +104,6 @@ export class GameScene extends BaseScene {
     this.services.onBackground = () => this.pause();
     this.services.music.onTrack = (track) => this.showTrack(track.name);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (this.services.music.onTrack = null));
-    this.services.music.play('game');
     this.startCountdown();
   }
 
@@ -191,7 +191,7 @@ export class GameScene extends BaseScene {
     this.services.music.duck(true);
     this.bigText.setText('');
     this.overlay = [
-      this.add.rectangle(CENTER_X, CENTER_Y, GAME_WIDTH, GAME_HEIGHT, 0x02161d, 0.72).setDepth(45),
+      this.add.rectangle(CENTER_X, CENTER_Y, GAME_WIDTH, GAME_HEIGHT, 0x140803, 0.72).setDepth(45),
       this.title(CENTER_X, 330, title, 120).setDepth(50),
       this.text(CENTER_X, 470, hint, 44).setDepth(50),
     ];
@@ -246,7 +246,11 @@ export class GameScene extends BaseScene {
           this.showSlice(e.target, e.angle, e.gained);
           this.scoreText.setText(String(this.session.score.score));
           audio.slice(e.combo);
-          if (e.critical) this.floatText(e.target.x, e.target.y + 70, '暴击！', '#ff9b3d');
+          if (e.critical) {
+            this.floatText(e.target.x, e.target.y + 70, '暴击！', '#ff9b3d');
+            this.effects.burst(e.target.x, e.target.y, 0xffc24a);
+            audio.bonus();
+          }
           break;
         case 'multi':
           this.floatText(e.target.x, e.target.y + 70, `一刀 ${e.count} 切 +${e.gained}`, '#ffe14d');
@@ -254,12 +258,14 @@ export class GameScene extends BaseScene {
           break;
         case 'special':
           this.announce(SPECIALS[e.special].effect);
-          audio.fanfare();
+          this.effects.burst(CENTER_X, 330, SPECIALS[e.special].juice, 40);
+          if (e.special === 'freeze') audio.freeze();
+          else audio.bonus();
           break;
         case 'life':
           this.refreshHearts();
           this.announce('补一颗心！');
-          audio.fanfare();
+          audio.bonus();
           break;
         case 'finale':
           this.announce('疯狂切！');
@@ -290,6 +296,7 @@ export class GameScene extends BaseScene {
           this.bigText.setText(this.session.timer ? '时间到！' : '游戏结束').setFontSize(200).setScale(0.6);
           this.tweens.add({ targets: this.bigText, scale: 1, duration: 420, ease: 'Back.easeOut' });
           audio.over();
+          this.services.music.duck(true);
           break;
       }
     }
@@ -408,7 +415,7 @@ export class GameScene extends BaseScene {
   private refreshHands(): void {
     const { input, gesture } = this.services;
     if (input.mode === 'manual') {
-      this.handText[0].left.setText('遥控器 / 鼠标模式').setColor('#d8fbff');
+      this.handText[0].left.setText('遥控器 / 鼠标模式').setColor('#fff1d6');
       return;
     }
     gesture.players.forEach((player, i) => {

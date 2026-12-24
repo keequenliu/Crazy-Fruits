@@ -22,6 +22,8 @@ type TextStyle = Phaser.Types.GameObjects.Text.TextStyle;
 export abstract class BaseScene extends Phaser.Scene {
   protected buttons: Button[] = [];
   protected focused: Button | null = null;
+  /** 本页面放哪种音乐。 */
+  protected readonly mood: 'menu' | 'game' = 'menu';
   protected backdrop!: Backdrop;
   protected effects!: SliceEffects;
   private readonly dwell = new DwellSelector<Button>();
@@ -46,6 +48,7 @@ export abstract class BaseScene extends Phaser.Scene {
     this.cameras.main.fadeIn(200, 20, 8, 3);
     this.backdrop = new Backdrop(this, this.services.background, this.renderScale);
     this.effects = new SliceEffects(this, this.renderScale);
+    this.services.music.play(this.mood);
     const unlisten = this.services.keys.listen((key) => this.onKey(key));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unlisten();
@@ -114,7 +117,9 @@ export abstract class BaseScene extends Phaser.Scene {
         fontSize: `${size}px`,
         color: '#ffffff',
         resolution: this.renderScale,
-        padding: { x: 4, y: Math.ceil(size * 0.15) },
+        padding: { x: 6, y: Math.ceil(size * 0.15) },
+        // 背景可换，字要在亮色和暗色背景上都看得清。
+        shadow: { offsetX: 0, offsetY: 2, color: 'rgba(0,0,0,0.75)', blur: 5, stroke: true, fill: true },
         ...style,
       })
       .setOrigin(0.5);
