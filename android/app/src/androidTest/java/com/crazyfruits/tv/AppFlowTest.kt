@@ -3,6 +3,7 @@ package com.crazyfruits.tv
 import android.Manifest
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.util.Log
 import android.view.KeyEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -73,15 +74,14 @@ class AppFlowTest {
             waitFor(scenario, "window.__game && __game.scene.isActive('Menu')")
             // 首页就打开摄像头，可以直接用手选。
             waitFor(scenario, "__services.input.status.state === 'streaming'")
-            screenshot("menu")
+            gameScreenshot(scenario, "menu")
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
             waitFor(scenario, "__game.scene.isActive('Mode')")
-            SystemClock.sleep(500)
-            screenshot("mode")
+            gameScreenshot(scenario, "mode")
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
             waitFor(scenario, "__game.scene.isActive('Calibration') && __services.input.status.state === 'streaming'")
             waitFor(scenario, "__services.input.poseFps(performance.now()) > 0")
-            screenshot("calibration")
+            gameScreenshot(scenario, "calibration")
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             waitFor(scenario, "__game.scene.isActive('Menu')")
         }
@@ -106,8 +106,8 @@ class AppFlowTest {
             evaluate(scenario, "fetch('http://127.0.0.1:${LanService.PORT}/').then(()=>window.__net='open',()=>window.__net='blocked')")
             waitFor(scenario, "window.__net === 'blocked'")
             evaluate(scenario, "__game.scene.getScenes(true)[0].scene.start('Network')")
-            SystemClock.sleep(1500)
-            screenshot("network")
+            waitFor(scenario, "__game.scene.isActive('Network')")
+            gameScreenshot(scenario, "network")
             evaluate(scenario, "CrazyFruitsNative.setLanEnabled(false)")
         }
     }
@@ -146,6 +146,19 @@ class AppFlowTest {
         }
         latch.await(10, TimeUnit.SECONDS)
         return result
+    }
+
+    /** 摄像头和识别同时运行时，模拟器画得很慢；等游戏真的画了几帧再截图，并确认屏幕上有内容。 */
+    private fun gameScreenshot(scenario: ActivityScenario<MainActivity>, name: String) {
+        evaluate(scenario, "window.__from = __game.loop.frame")
+        val start = SystemClock.uptimeMillis()
+        waitFor(scenario, "__game.loop.frame - window.__from >= 8")
+        Log.i("GameRender", "$name：8 帧用时 ${SystemClock.uptimeMillis() - start} ms，${evaluate(scenario, "__game.loop.actualFps")} FPS")
+        SystemClock.sleep(1500)
+        val shown = instrumentation.uiAutomation.takeScreenshot()!!.copy(Bitmap.Config.ARGB_8888, false)
+        val colors = (1..200).map { shown.getPixel(shown.width * (it * 37 % 199 + 1) / 201, shown.height * it / 201) }.toSet()
+        screenshot(name)
+        assertTrue("$name 页面没有画出来", colors.size > 20)
     }
 
     private fun screenshot(name: String) {

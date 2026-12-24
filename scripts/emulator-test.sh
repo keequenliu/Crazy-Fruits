@@ -13,7 +13,7 @@ adb pull /sdcard/Android/data/com.crazyfruits.tv/files/screenshots "$out/" || tr
 # 截图同时以 base64 写进日志，下载不了构建产物时也能查看。
 for f in "$out"/screenshots/*.jpg; do echo "SCREENSHOT $(basename "$f") $(base64 -w 0 "$f")"; done
 adb logcat -d > "$out/logcat.txt"
-grep -E "PoseTiming|PoseRunner" "$out/logcat.txt" || true
+grep -E "PoseTiming|PoseRunner|GameRender" "$out/logcat.txt" || true
 if grep -q '^OK (' "$out/result.txt"; then exit 0; fi
 grep -E 'AndroidRuntime|MotionPipeline|chromium|TestRunner' "$out/logcat.txt" | tail -80
 exit 1
