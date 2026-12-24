@@ -49,17 +49,19 @@ class PoseRunner(
     val delegateName: String get() = if (active.gpu) "GPU" else "CPU"
 
     init {
-        if (memory.gpuOnTrial) {
+        val crashed = memory.gpuOnTrial
+        if (crashed) {
             memory.gpuOnTrial = false
             memory.verdict = Verdict(gpu = false, summary = "上次使用 GPU 时应用意外退出")
         }
         val known = memory.verdict
-        val wantGpu = mode == Acceleration.GPU || (mode == Acceleration.AUTO && known?.gpu == true)
+        // 手动选了 GPU 也一样：崩溃后的这一次先用 CPU，否则可能每次启动都崩溃。
+        val wantGpu = !crashed && (mode == Acceleration.GPU || (mode == Acceleration.AUTO && known?.gpu == true))
         val gpu = if (wantGpu) tryGpu() else null
         active = gpu ?: PoseEngine.create(context, gpu = false, players = players)
         when {
             wantGpu && gpu == null -> Unit // 原因已由 tryGpu 写入
-            mode != Acceleration.AUTO -> description = "手动选择"
+            !crashed && mode != Acceleration.AUTO -> description = "手动选择"
             known != null -> description = known.summary
             else -> {
                 benchmark = DelegateBenchmark()

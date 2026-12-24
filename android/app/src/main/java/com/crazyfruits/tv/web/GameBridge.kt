@@ -1,6 +1,7 @@
 package com.crazyfruits.tv.web
 
 import android.webkit.JavascriptInterface
+import com.crazyfruits.tv.lan.LanService
 import com.crazyfruits.tv.storage.AppSettings
 import com.crazyfruits.tv.storage.GameDatabase
 import org.json.JSONObject
@@ -9,6 +10,7 @@ import org.json.JSONObject
 class GameBridge(
     private val db: GameDatabase,
     private val settings: AppSettings,
+    private val lan: LanService,
     private val host: Host,
 ) {
     interface Host {
@@ -33,13 +35,28 @@ class GameBridge(
     }
 
     @JavascriptInterface
-    fun saveResult(json: String) = db.saveResult(JSONObject(json))
+    fun saveResult(json: String) {
+        db.saveResult(JSONObject(json))
+        lan.sync()
+    }
 
     @JavascriptInterface
-    fun topResults(limit: Int, players: Int): String = db.topResults(limit, players).toString()
+    fun topResults(limit: Int, mode: String, players: Int): String = db.topResults(limit, mode, players).toString()
 
     @JavascriptInterface
-    fun stats(players: Int): String = db.stats(players).toString()
+    fun stats(mode: String, players: Int): String = db.stats(mode, players).toString()
+
+    @JavascriptInterface
+    fun lanState(): String = lan.state().toString()
+
+    @JavascriptInterface
+    fun setLanEnabled(enabled: Boolean) = lan.setEnabled(enabled)
+
+    @JavascriptInterface
+    fun syncNow() = lan.sync()
+
+    @JavascriptInterface
+    fun forgetPeer() = lan.forgetPeer()
 
     @JavascriptInterface
     fun openDiagnostics() = host.openDiagnostics()

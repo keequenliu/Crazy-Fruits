@@ -33,6 +33,8 @@ export class Services {
   readonly input: InputManager;
   /** 应用切到后台时由外壳通知，场景可据此暂停。 */
   onBackground: (() => void) | null = null;
+  /** 手机页面改了设置时通知，设置页据此刷新。 */
+  onSettingsChanged: (() => void) | null = null;
 
   private constructor(source: MotionSource) {
     this.input = new InputManager(this.gesture, source);
@@ -49,6 +51,14 @@ export class Services {
     this.settings[key] = value;
     this.storage.saveSettings(this.settings);
     this.applySettings();
+  }
+
+  /** 手机页面发来的改动；和存储里的值一样逐项校验。 */
+  private mergeSettings(changes: Partial<Settings>): void {
+    Object.assign(this.settings, sanitizeSettings({ ...this.settings, ...changes }));
+    this.storage.saveSettings(this.settings);
+    this.applySettings();
+    this.onSettingsChanged?.();
   }
 
   private applySettings(): void {
@@ -68,6 +78,7 @@ export class Services {
       onPose: (frames) => nativeSource?.listener?.onFrames(frames),
       onCameraStatus: (status) => nativeSource?.listener?.onStatus(status),
       onKey: (key) => this.keys.emit(key as RemoteKey),
+      onSettings: (changes) => this.mergeSettings(changes),
       onLifecycle: (state) => this.lifecycle(state),
     };
   }

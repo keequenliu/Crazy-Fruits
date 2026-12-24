@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { BOMB_RADIUS, FRUITS } from '../../shared/config/game';
+import { BOMB_RADIUS, FRUITS, GOLDEN } from '../../shared/config/game';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -86,6 +86,22 @@ const LOOKS: Record<string, Look> = {
       ctx.fillStyle = 'rgba(90,8,20,0.45)';
       ctx.beginPath();
       ctx.ellipse(0, -r * 0.8, r * 0.3, r * 0.1, 0, 0, TAU);
+      ctx.fill();
+      leaf(ctx, r);
+    },
+  },
+  golden: {
+    light: '#fffbd0', base: '#ffd23c', dark: '#d98a00', outline: '#8a5200',
+    rim: '#fff3b0', flesh: '#ffe680', core: '#ffffff',
+    detail(ctx, r) {
+      // 白色星形高光，和橙子、柠檬区分开。
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU - Math.PI / 2;
+        const d = r * (i % 2 ? 0.2 : 0.48);
+        ctx.lineTo(Math.cos(a) * d + r * 0.08, Math.sin(a) * d + r * 0.12);
+      }
       ctx.fill();
       leaf(ctx, r);
     },
@@ -289,7 +305,7 @@ export function createTextures(textures: Phaser.Textures.TextureManager, scale: 
     draw(ctx);
     tex.refresh();
   };
-  for (const f of FRUITS) {
+  for (const f of [...FRUITS, GOLDEN]) {
     const size = f.radius * FRUIT_TEXTURE_RATIO;
     const look = LOOKS[f.key];
     make(f.key, size, size, true, (c) => drawWhole(c, f.radius, look));

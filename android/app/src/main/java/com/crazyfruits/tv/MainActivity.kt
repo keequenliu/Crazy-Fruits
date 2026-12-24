@@ -19,6 +19,7 @@ import androidx.webkit.WebViewAssetLoader
 import com.crazyfruits.tv.camera.CameraState
 import com.crazyfruits.tv.camera.MotionPipeline
 import com.crazyfruits.tv.diagnostics.DiagnosticsActivity
+import com.crazyfruits.tv.lan.LanService
 import com.crazyfruits.tv.pose.MotionFrame
 import com.crazyfruits.tv.pose.toJson
 import com.crazyfruits.tv.storage.AppSettings
@@ -28,14 +29,18 @@ import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicReference
 
 /** 游戏外壳：全屏网页 + 摄像头管理 + 遥控器按键转发。 */
-class MainActivity : Activity(), GameBridge.Host {
+class MainActivity : Activity(), GameBridge.Host, LanService.Host {
     lateinit var webView: WebView
         private set
     private lateinit var appSettings: AppSettings
+    private lateinit var lan: LanService
+    @Volatile
     private var pipeline: MotionPipeline? = null
 
     /** 游戏是否需要摄像头；切到后台时先释放，回来再打开。 */
     private var cameraWanted = false
+    @Volatile
+    private var cameraState = CameraState.IDLE
     private var players = 1
     private var visible = false
     private var reloadOnReturn = false
@@ -49,6 +54,7 @@ class MainActivity : Activity(), GameBridge.Host {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val db = GameDatabase(this)
         appSettings = AppSettings(db)
+        lan = LanService(appSettings, db, this)
 
         val assets = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -56,6 +62,8 @@ class MainActivity : Activity(), GameBridge.Host {
         webView = WebView(this).apply {
             setBackgroundColor(getColor(R.color.background))
             settings.javaScriptEnabled = true
+            // 应用有局域网权限，但游戏页面本身只能读包内文件。
+            settings.blockNetworkLoads = true
             settings.mediaPlaybackRequiresUserGesture = false
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -72,7 +80,7 @@ class MainActivity : Activity(), GameBridge.Host {
                     return true
                 }
             }
-            addJavascriptInterface(GameBridge(db, appSettings, this@MainActivity), "CrazyFruitsNative")
+            addJavascriptInterface(GameBridge(db, appSettings, lan, this@MainActivity), "CrazyFruitsNative")
         }
         setContentView(webView)
         webView.loadUrl(GAME_URL)
@@ -81,6 +89,7 @@ class MainActivity : Activity(), GameBridge.Host {
     override fun onStart() {
         super.onStart()
         visible = true
+        lan.setVisible(true)
         if (reloadOnReturn) {
             // 检测页可能改了设置，重新加载让游戏读到新值。
             reloadOnReturn = false
@@ -94,6 +103,7 @@ class MainActivity : Activity(), GameBridge.Host {
 
     override fun onStop() {
         visible = false
+        lan.setVisible(false)
         call("onLifecycle", "\"pause\"")
         updateCamera()
         super.onStop()
@@ -137,6 +147,7 @@ class MainActivity : Activity(), GameBridge.Host {
         } else if (!shouldRun) {
             pipeline?.stop()
             pipeline = null
+            cameraState = CameraState.IDLE
         }
     }
 
@@ -161,12 +172,38 @@ class MainActivity : Activity(), GameBridge.Host {
 
     // —— 与网页通信 ——
 
-    private fun sendStatus(state: CameraState, detail: String) =
+    private fun sendStatus(state: CameraState, detail: String) {
+        cameraState = state
         call("onCameraStatus", JSONObject().put("state", state.key).put("detail", detail).toString())
+    }
 
     private fun call(method: String, json: String) {
         webView.evaluateJavascript("window.CrazyFruitsWeb&&CrazyFruitsWeb.$method($json)", null)
     }
+
+    // —— 局域网页面，在网络线程被调用 ——
+
+    override fun page(): ByteArray = assets.open("lan/index.html").use { it.readBytes() }
+
+    override fun status(): JSONObject {
+        val json = JSONObject().put("version", BuildConfig.VERSION_NAME).put("camera", cameraState.key)
+        pipeline?.stats?.let {
+            json.put("resolution", "${it.width}×${it.height}")
+                .put("delegate", it.delegate)
+                .put("delegateReason", it.delegateReason)
+                .put("convertMs", it.convertMs)
+                .put("inferMs", it.inferMs)
+                .put("frames", it.frames)
+                .put("interruptions", it.interruptions)
+                .put("lastError", it.lastError)
+        }
+        return json
+    }
+
+    override fun settings(): JSONObject = JSONObject(appSettings.gameJson)
+
+    /** 由游戏校验并保存，设置页和正在进行的游戏同时生效。 */
+    override fun applySettings(json: JSONObject) = runOnUiThread { call("onSettings", json.toString()) }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val key = when (event.keyCode) {

@@ -13,7 +13,7 @@ type TextStyle = Phaser.Types.GameObjects.Text.TextStyle;
 /** 统一处理渲染倍率、文字、按钮焦点和按键注销。场景里一律使用 1920×1080 坐标。 */
 export abstract class BaseScene extends Phaser.Scene {
   protected buttons: Button[] = [];
-  private focused: Button | null = null;
+  protected focused: Button | null = null;
 
   protected get services(): Services {
     return this.registry.get('services') as Services;
@@ -33,6 +33,7 @@ export abstract class BaseScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unlisten();
       this.services.onBackground = null;
+      this.services.onSettingsChanged = null;
     });
   }
 

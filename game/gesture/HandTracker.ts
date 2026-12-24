@@ -29,7 +29,8 @@ export class HandTracker {
   private readonly fy: OneEuroFilter;
 
   constructor(
-    readonly hand: HandId,
+    private readonly player: number,
+    private readonly hand: HandId,
     public config: GestureConfig,
   ) {
     this.fx = new OneEuroFilter(config.filterMinCutoff, config.filterBeta);
@@ -134,6 +135,7 @@ export class HandTracker {
   private segment(from: Sample, to: Sample, now: number): SlashSegment {
     this.trail.push({ x: to.x, y: to.y, at: now });
     return {
+      player: this.player,
       hand: this.hand,
       from: { x: from.x, y: from.y },
       to: { x: to.x, y: to.y },

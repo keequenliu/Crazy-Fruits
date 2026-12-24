@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- 首期完全离线。明确去掉依赖库可能带入的联网权限，画面和成绩都不可能传出电视。 -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- 只用于局域网成绩同步（默认关闭）。游戏网页禁止联网，同步只连内网地址，见 lan/。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
@@ -18,7 +17,8 @@
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/AppTheme">
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true">
 
         <!-- GPU 识别需要系统的 OpenCL；电视没有也不影响安装。 -->
         <uses-native-library android:name="libOpenCL.so" android:required="false" />

@@ -1,4 +1,4 @@
-import type { PlayerCount } from '../../shared/types/game';
+import type { GameMode, PlayerCount } from '../../shared/types/game';
 import { HANDS, type HandId } from '../../shared/types/motion';
 import { CalibrationFlow, type CalibrationStep } from '../gesture/CalibrationFlow';
 import { DebugOverlay } from '../objects/DebugOverlay';
@@ -7,7 +7,12 @@ import { CAMERA_TEXT, isCameraFailure } from '../platform/cameraText';
 import type { RemoteKey } from '../platform/keys';
 import { BaseScene, CENTER_X } from './BaseScene';
 
-type Next = 'game' | 'menu';
+
+export interface CalibrationData {
+  /** 校准后进入的模式；null 表示只校准，完成后回首页。 */
+  mode: GameMode | null;
+  players: PlayerCount;
+}
 
 const STEPS: CalibrationStep[] = ['find_player', 'raise_hands', 'swing', 'done'];
 const STEP_TEXT: Record<CalibrationStep, [string, string]> = {
@@ -27,7 +32,7 @@ interface PlayerPanel {
 
 /** 每名玩家各走一遍校准流程，全部完成后进入游戏。 */
 export class CalibrationScene extends BaseScene {
-  private next: Next = 'game';
+  private mode: GameMode | null = null;
   private playerCount: PlayerCount = 1;
   private panels: PlayerPanel[] = [];
   private cursors!: HandCursors;
@@ -41,9 +46,9 @@ export class CalibrationScene extends BaseScene {
     super('Calibration');
   }
 
-  create(data: { next: Next; players: PlayerCount }): void {
+  create(data: CalibrationData): void {
     this.setup();
-    this.next = data.next;
+    this.mode = data.mode;
     this.playerCount = data.players;
     this.failed = false;
     this.doneAt = null;
@@ -104,7 +109,8 @@ export class CalibrationScene extends BaseScene {
   }
 
   private leave(): void {
-    this.scene.start(this.next === 'game' ? 'Game' : 'Menu');
+    if (this.mode) this.scene.start('Game', { mode: this.mode });
+    else this.scene.start('Menu');
   }
 
   private refresh(): void {
@@ -147,13 +153,13 @@ export class CalibrationScene extends BaseScene {
     const items: [string, () => void][] = [];
     if (failed) items.push(['重试', () => input.retryMotion()]);
     else if (this.playerCount === 2) {
-      items.push(['改为单人', () => this.scene.restart({ next: this.next, players: 1 })]);
+      items.push(['改为单人', () => this.scene.restart({ mode: this.mode, players: 1 })]);
     }
     items.push([
       '用遥控器或鼠标玩',
       () => {
         input.useManual();
-        this.scene.start('Game');
+        this.scene.start('Game', { mode: this.mode ?? 'classic' });
       },
     ]);
     items.push(['返回首页', () => this.scene.start('Menu')]);

@@ -60,6 +60,7 @@ export class SettingsScene extends BaseScene {
     const step = 94;
     const top = 235;
     this.panel(CENTER_X, top + ((options.length - 1) * step) / 2, 1640, options.length * step + 24);
+    const refresh: (() => void)[] = [];
     options.forEach((o, i) => {
       const y = top + i * step;
       this.text(190, y, o.name, 42, { fontStyle: 'bold' }).setOrigin(0, 0.5);
@@ -74,8 +75,14 @@ export class SettingsScene extends BaseScene {
           if (o.reload) this.needsReload = true;
         },
       });
+      refresh.push(() => button.setLabel(label()));
     });
-    this.button({ x: CENTER_X, y: 1010, width: 420, height: 84, label: '返回首页', onPress: () => this.leave() });
+    this.services.onSettingsChanged = () => refresh.forEach((f) => f());
+    const back = { y: 1010, width: 420, height: 84, label: '返回首页', onPress: () => this.leave() };
+    if (native) {
+      this.button({ ...back, x: CENTER_X - 230, label: '网络设置', onPress: () => this.scene.start('Network') });
+      this.button({ ...back, x: CENTER_X + 230 });
+    } else this.button({ ...back, x: CENTER_X });
   }
 
   protected override onKey(key: RemoteKey): void {

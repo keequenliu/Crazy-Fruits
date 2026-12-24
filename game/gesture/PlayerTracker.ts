@@ -27,12 +27,12 @@ interface Slot {
   epoch: number;
 }
 
-const emptySlot = (): Slot => ({ engine: new GestureEngine(), x: 0, y: 0, seenAt: -Infinity, epoch: 0 });
+const emptySlot = (player: number): Slot => ({ engine: new GestureEngine(player), x: 0, y: 0, seenAt: -Infinity, epoch: 0 });
 
 /** 把识别到的人固定分配给玩家位；每个玩家位有独立的手势识别。 */
 export class PlayerTracker {
   count: PlayerCount = 1;
-  private readonly slots: Slot[] = [emptySlot(), emptySlot()];
+  private readonly slots: Slot[] = [emptySlot(0), emptySlot(1)];
 
   /** 当前参与的玩家，双人时 0 号在屏幕左侧。 */
   get players(): GestureEngine[] {

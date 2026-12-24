@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { FRUITS, GAME_HEIGHT, GAME_WIDTH } from '../../shared/config/game';
-import type { PlayerCount } from '../../shared/types/game';
+import { FRUITS, GAME_HEIGHT, GAME_WIDTH, GOLDEN, MODES, RULES } from '../../shared/config/game';
+import type { GameMode, ResultGroup } from '../../shared/types/game';
 import { HANDS, type HandId } from '../../shared/types/motion';
 import { GameSession, type GameEvent, type Target } from '../core/GameSession';
 import { DebugOverlay } from '../objects/DebugOverlay';
@@ -15,10 +15,12 @@ const COUNTDOWN_STEP_MS = 700;
 const LOST_MS = 1500;
 const MAX_STEP_MS = 50;
 const OVER_HOLD_MS = 1500;
-const JUICE = new Map(FRUITS.map((f) => [f.key, f.juice]));
+const JUICE = new Map([...FRUITS, GOLDEN].map((f) => [f.key, f.juice]));
 
 export class GameScene extends BaseScene {
+  private mode: GameMode = 'classic';
   private session!: GameSession;
+  private timerText: Phaser.GameObjects.Text | null = null;
   private phase: Phase = 'countdown';
   private countdownMs = 0;
   private countdownShown = 0;
@@ -38,10 +40,11 @@ export class GameScene extends BaseScene {
     super('Game');
   }
 
-  create(): void {
+  create(data: { mode: GameMode }): void {
     this.setup();
+    this.mode = data.mode;
     const { settings, storage, input, gesture } = this.services;
-    this.session = new GameSession(settings.difficulty);
+    this.session = new GameSession(this.mode, settings.difficulty);
     this.sprites = new Map();
     this.overlay = [];
     gesture.takeSlashes();
@@ -59,10 +62,14 @@ export class GameScene extends BaseScene {
 
     this.text(60, 58, '得分', 34, { color: '#d8fbff' }).setOrigin(0, 0.5).setDepth(60);
     this.scoreText = this.title(56, 126, '0', 92, '#ffffff').setOrigin(0, 0.5).setDepth(60);
-    this.text(60, 200, `最高 ${storage.stats(this.playerCount).bestScore}`, 30, { color: '#ffe9a8' }).setOrigin(0, 0.5).setDepth(60);
-    this.hearts = Array.from({ length: this.session.lives.max }, (_, i) =>
+    this.text(60, 200, `最高 ${storage.stats(this.group).bestScore}`, 30, { color: '#ffe9a8' }).setOrigin(0, 0.5).setDepth(60);
+    this.timerText = this.session.timer
+      ? this.title(GAME_WIDTH - 60, 100, '', 100, '#ffffff').setOrigin(1, 0.5).setDepth(60)
+      : null;
+    this.hearts = Array.from({ length: this.session.lives?.max ?? 0 }, (_, i) =>
       this.image(GAME_WIDTH - 80 - i * 74, 80, 'heart').setDepth(60),
     );
+    this.text(60, 245, MODES[this.mode].label, 30, { color: '#d8fbff' }).setOrigin(0, 0.5).setDepth(60);
     this.comboText = this.title(CENTER_X, 120, '', 84).setDepth(60);
     this.bigText = this.title(CENTER_X, CENTER_Y, '', 260).setDepth(80);
     this.text(GAME_WIDTH - 60, GAME_HEIGHT - 50, '按“返回”暂停', 30, { color: '#d8fbff' })
@@ -90,6 +97,7 @@ export class GameScene extends BaseScene {
       this.handle(this.session.update(dt));
       this.handle(this.session.slash(slashes));
       this.refreshCombo();
+      this.refreshTimer();
       if (!this.session.over && !input.playersReady(now, LOST_MS, 1)) this.showLost();
     } else if (this.phase === 'lost' && input.playersReady(now, 300, 1)) {
       this.resumePlay();
@@ -114,8 +122,8 @@ export class GameScene extends BaseScene {
     else this.services.input.remoteSlash(key);
   }
 
-  private get playerCount(): PlayerCount {
-    return this.services.gesture.count;
+  private get group(): ResultGroup {
+    return { mode: this.mode, players: this.services.gesture.count };
   }
 
   // —— 流程 ——
@@ -162,7 +170,7 @@ export class GameScene extends BaseScene {
     ];
     const items: [string, () => void][] = [
       ['继续游戏', () => this.resumePlay()],
-      ['重新开始', () => this.scene.restart()],
+      ['重新开始', () => this.scene.restart({ mode: this.mode })],
       ['返回首页', () => this.scene.start('Menu')],
     ];
     items.forEach(([label, onPress], i) =>
@@ -179,8 +187,8 @@ export class GameScene extends BaseScene {
 
   private finish(): void {
     const { storage } = this.services;
-    const previousBest = storage.stats(this.playerCount).bestScore;
-    const result = this.session.result(Date.now(), this.playerCount);
+    const previousBest = storage.stats(this.group).bestScore;
+    const result = this.session.result(Date.now(), this.group.players);
     storage.saveResult(result);
     this.scene.start('Result', { result, isBest: result.score > previousBest });
   }
@@ -198,6 +206,13 @@ export class GameScene extends BaseScene {
           this.showSlice(e.target, e.angle, e.gained);
           this.scoreText.setText(String(this.session.score.score));
           audio.slice(e.combo);
+          if (e.target.type === GOLDEN.key && this.session.timer) {
+            this.floatText(e.target.x, e.target.y + 60, `+${RULES.goldenBonusMs / 1000} 秒`, '#ffe14d');
+          }
+          break;
+        case 'multi':
+          this.floatText(e.target.x, e.target.y + 70, `一刀 ${e.count} 切 +${e.gained}`, '#ffe14d');
+          this.scoreText.setText(String(this.session.score.score));
           break;
         case 'bomb':
           this.dropSprite(e.target);
@@ -205,7 +220,7 @@ export class GameScene extends BaseScene {
           this.cameras.main.flash(260, 255, 90, 60);
           this.drops.setParticleTint(0xff7a2e);
           this.drops.explode(36, e.target.x, e.target.y);
-          this.floatText(e.target.x, e.target.y, '砰！', '#ff6b5e');
+          this.floatText(e.target.x, e.target.y, this.session.timer ? `砰！-${RULES.bombPenaltyMs / 1000} 秒` : '砰！', '#ff6b5e');
           this.refreshHearts();
           audio.bomb();
           break;
@@ -218,7 +233,7 @@ export class GameScene extends BaseScene {
         case 'over':
           this.phase = 'over';
           this.overMs = 0;
-          this.bigText.setText('游戏结束').setFontSize(200).setScale(0.6);
+          this.bigText.setText(this.session.timer ? '时间到！' : '游戏结束').setFontSize(200).setScale(0.6);
           this.tweens.add({ targets: this.bigText, scale: 1, duration: 420, ease: 'Back.easeOut' });
           audio.over();
           break;
@@ -270,7 +285,17 @@ export class GameScene extends BaseScene {
   }
 
   private refreshHearts(): void {
-    this.hearts.forEach((h, i) => h.setTexture(i < this.session.lives.lives ? 'heart' : 'heart-empty'));
+    this.hearts.forEach((h, i) => h.setTexture(i < (this.session.lives?.lives ?? 0) ? 'heart' : 'heart-empty'));
+  }
+
+  private refreshTimer(): void {
+    const { timer } = this.session;
+    if (!timer || !this.timerText) return;
+    const seconds = Math.ceil(timer.remainingMs / 1000);
+    const label = String(seconds);
+    if (this.timerText.text === label) return;
+    this.timerText.setText(label).setColor(seconds <= 10 ? '#ff6b5e' : '#ffffff');
+    if (seconds > 0 && seconds <= 5) this.services.audio.tick();
   }
 
   private refreshCombo(): void {

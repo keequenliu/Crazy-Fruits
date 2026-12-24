@@ -1,5 +1,5 @@
-import { DIFFICULTIES } from '../../shared/config/game';
-import type { GameResult, PlayerCount } from '../../shared/types/game';
+import { DIFFICULTIES, MODES } from '../../shared/config/game';
+import type { GameResult, ResultGroup } from '../../shared/types/game';
 import type { RemoteKey } from '../platform/keys';
 import { BaseScene, CENTER_X } from './BaseScene';
 
@@ -30,19 +30,19 @@ export class ResultScene extends BaseScene {
     });
 
     this.panel(1400, 520, 640, 580);
-    this.text(1400, 285, result.players === 2 ? '双人最好成绩' : '单人最好成绩', 42, { color: '#d8fbff' });
-    storage.topResults(6, result.players).forEach((r, i) => {
+    this.text(1400, 285, `${MODES[result.mode].label} · ${result.players === 2 ? '双人' : '单人'}`, 42, { color: '#d8fbff' });
+    storage.topResults(6, result).forEach((r, i) => {
       const y = 370 + i * 70;
-      const mine = r.playedAt === result.playedAt;
+      const mine = !r.device && r.playedAt === result.playedAt;
       const color = mine ? '#ffe14d' : '#ffffff';
       this.text(1130, y, `${i + 1}`, 42, { color, fontStyle: 'bold' }).setOrigin(0, 0.5);
       this.text(1220, y, `${r.score}`, 46, { color, fontStyle: 'bold' }).setOrigin(0, 0.5);
-      this.text(1670, y, mine ? '本局' : formatDate(r.playedAt), 34, { color }).setOrigin(1, 0.5);
+      this.text(1670, y, mine ? '本局' : (r.device ?? formatDate(r.playedAt)), 34, { color }).setOrigin(1, 0.5);
     });
 
     this.button({
       x: CENTER_X - 230, y: 930, width: 420, height: 110, fontSize: 46, primary: true,
-      label: '再来一局', onPress: () => this.replay(result.players),
+      label: '再来一局', onPress: () => this.replay(result),
     });
     this.button({
       x: CENTER_X + 230, y: 930, width: 420, height: 110, fontSize: 46,
@@ -57,10 +57,10 @@ export class ResultScene extends BaseScene {
   }
 
   /** 玩家还在摄像头前就直接开局，否则重新校准。 */
-  private replay(players: PlayerCount): void {
+  private replay({ mode, players }: ResultGroup): void {
     const ready = this.services.input.playersReady(performance.now(), 1000, players);
-    if (ready) this.scene.start('Game');
-    else this.scene.start('Calibration', { next: 'game', players });
+    if (ready) this.scene.start('Game', { mode });
+    else this.scene.start('Calibration', { mode, players });
   }
 }
 

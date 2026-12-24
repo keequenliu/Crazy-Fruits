@@ -31,10 +31,10 @@ export class GestureEngine {
   private frames: TimedFrame[] = [];
   private swapped = false;
 
-  constructor() {
+  constructor(private readonly player = 0) {
     this.hands = {
-      left: new HandTracker('left', GESTURE),
-      right: new HandTracker('right', GESTURE),
+      left: new HandTracker(player, 'left', GESTURE),
+      right: new HandTracker(player, 'right', GESTURE),
     };
   }
 
@@ -81,7 +81,7 @@ export class GestureEngine {
       { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, at: now },
       { ...to, at: now },
     ];
-    this.pending.push({ hand, from, to, durationMs: 0 });
+    this.pending.push({ player: this.player, hand, from, to, durationMs: 0 });
   }
 
   /** 取走上次调用以来产生的全部切割线。 */

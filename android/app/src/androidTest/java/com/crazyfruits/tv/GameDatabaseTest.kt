@@ -26,16 +26,30 @@ class GameDatabaseTest {
     fun resultsAreRankedAndSummed() {
         listOf(30, 120, 75).forEach { db.saveResult(result(it, combo = it / 10)) }
         db.saveResult(result(999, players = 2))
-        val top = db.topResults(2, players = 1)
+        val top = db.topResults(2, "classic", players = 1)
         assertEquals(2, top.length())
         assertEquals(120, top.getJSONObject(0).getInt("score"))
         assertEquals(1_700_000_000_075, top.getJSONObject(1).getLong("playedAt"))
-        val stats = db.stats(players = 1)
+        val stats = db.stats("classic", players = 1)
         assertEquals(3, stats.getInt("games"))
         assertEquals(120, stats.getInt("bestScore"))
         assertEquals(9, stats.getInt("totalSliced"))
         assertEquals(12, stats.getInt("bestCombo"))
-        assertEquals(999, db.topResults(5, players = 2).getJSONObject(0).getInt("score"))
+        assertEquals(999, db.topResults(5, "classic", players = 2).getJSONObject(0).getInt("score"))
+    }
+
+    @Test
+    fun syncedResultsRankButDoNotCountAsOwn() {
+        db.saveResult(result(50))
+        val other = result(80).put("uid", "0123456789abcdef").put("device", "电视-0001")
+        assertEquals(1, db.mergeResults(listOf(other)))
+        assertEquals(0, db.mergeResults(listOf(other)))
+        val top = db.topResults(5, "classic", players = 1)
+        assertEquals("电视-0001", top.getJSONObject(0).getString("device"))
+        assertEquals(false, top.getJSONObject(1).has("device"))
+        assertEquals(50, db.stats("classic", players = 1).getInt("bestScore"))
+        assertEquals(0, db.stats("timed", players = 1).getInt("games"))
+        assertEquals(2, db.exportResults(10).length())
     }
 
     @Test
@@ -77,7 +91,7 @@ class GameDatabaseTest {
             it.execSQL("INSERT INTO results VALUES (1, 'classic', 'normal', 55, 5, 2, 0, 1000, 1)")
             it.version = 1
         }
-        GameDatabase(context, name).use { assertEquals(55, it.stats(players = 1).getInt("bestScore")) }
+        GameDatabase(context, name).use { assertEquals(55, it.stats("classic", players = 1).getInt("bestScore")) }
         context.deleteDatabase(name)
     }
 }

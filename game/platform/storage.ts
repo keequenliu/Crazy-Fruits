@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS } from '../../shared/config/game';
 import type { NativeApi, Storage } from '../../shared/interfaces/platform';
-import type { GameResult, GameStats, PlayerCount, Settings } from '../../shared/types/game';
+import type { GameResult, GameStats, ResultGroup, Settings } from '../../shared/types/game';
 
 const SETTINGS_KEY = 'crazy-fruits.settings';
 const RESULTS_KEY = 'crazy-fruits.results';
@@ -21,9 +21,10 @@ export class NativeStorage implements Storage {
   loadSettings = () => parse<Partial<Settings>>(this.api.loadSettings(), {});
   saveSettings = (s: Settings) => this.api.saveSettings(JSON.stringify(s));
   saveResult = (r: GameResult) => this.api.saveResult(JSON.stringify(r));
-  topResults = (limit: number, players: PlayerCount) => parse<GameResult[]>(this.api.topResults(limit, players), []);
-  stats = (players: PlayerCount) =>
-    parse<GameStats>(this.api.stats(players), { games: 0, bestScore: 0, totalSliced: 0, bestCombo: 0 });
+  topResults = (limit: number, { mode, players }: ResultGroup) =>
+    parse<GameResult[]>(this.api.topResults(limit, mode, players), []);
+  stats = ({ mode, players }: ResultGroup) =>
+    parse<GameStats>(this.api.stats(mode, players), { games: 0, bestScore: 0, totalSliced: 0, bestCombo: 0 });
 }
 
 /** 浏览器端：localStorage。 */
@@ -36,10 +37,10 @@ export class WebStorage implements Storage {
     localStorage.setItem(RESULTS_KEY, JSON.stringify(all));
   };
 
-  topResults = (limit: number, players: PlayerCount) => this.of(players).sort(byScore).slice(0, limit);
+  topResults = (limit: number, group: ResultGroup) => this.of(group).sort(byScore).slice(0, limit);
 
-  stats = (players: PlayerCount): GameStats => {
-    const all = this.of(players);
+  stats = (group: ResultGroup): GameStats => {
+    const all = this.of(group);
     return {
       games: all.length,
       bestScore: Math.max(0, ...all.map((r) => r.score)),
@@ -49,8 +50,8 @@ export class WebStorage implements Storage {
   };
 
   /** 早期版本的成绩没有人数，都是单人。 */
-  private of(players: PlayerCount): GameResult[] {
-    return this.all().filter((r) => (r.players ?? 1) === players);
+  private of({ mode, players }: ResultGroup): GameResult[] {
+    return this.all().filter((r) => r.mode === mode && (r.players ?? 1) === players);
   }
 
   private all(): GameResult[] {

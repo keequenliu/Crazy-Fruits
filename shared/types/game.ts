@@ -1,4 +1,4 @@
-export type GameMode = 'classic';
+export type GameMode = 'classic' | 'timed' | 'frenzy';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Sensitivity = 'low' | 'medium' | 'high';
 /** 识别用什么计算：auto 由外壳实测后选更快的一种。 */
@@ -22,6 +22,8 @@ export interface Settings {
 }
 
 export interface GameResult {
+  /** 从其他电视同步来的成绩才有，是那台电视的名字。 */
+  device?: string;
   mode: GameMode;
   /** 双人时得分和生命共用，是两人合计的成绩。 */
   players: PlayerCount;
@@ -34,6 +36,9 @@ export interface GameResult {
   /** Unix 毫秒时间戳。 */
   playedAt: number;
 }
+
+/** 一个排行榜：模式加人数。 */
+export type ResultGroup = Pick<GameResult, 'mode' | 'players'>;
 
 export interface GameStats {
   games: number;
