@@ -122,7 +122,7 @@ Mat skin(vec3 p,vec3 n0){
  vec3 n=normalize(p);float a=atan(p.z,p.x),f=fbm(p*3.);
  if(uKind==WATERMELON){float w=a+.22*(fbm(p*vec3(3.,5.,3.))-.5)*2.;float s=cos(w*7.);float j=fbm(p*9.)-.5;float t=smoothstep(-.15,.35,s+j*1.5);
   vec3 c=mix(vec3(.36,.68,.16),vec3(.025,.2,.045),t);c=mix(c,vec3(.6,.8,.3),.35*smoothstep(.55,.75,fbm(p*14.))*(1.-t));return M(c,.28,.55,.15);}
- if(uKind==ORANGE)return M(mix(vec3(1.,.42,.01),vec3(1.,.55,.04),f)*(1.-.25*smoothstep(.75,.95,p.y)),.38,.5,.35);
+ if(uKind==ORANGE)return M(mix(vec3(1.,.27,.004),vec3(1.,.36,.012),f)*(1.-.25*smoothstep(.75,.95,p.y)),.38,.5,.35);
  if(uKind==APPLE){float s=fbm(vec3(a*9.,p.y*1.3,1.));vec3 c=mix(vec3(.72,.015,.03),vec3(.95,.1,.05),smoothstep(.35,.7,s));float top=smoothstep(.35,.75,p.y)*smoothstep(.6,.1,length(p.xz));
   c=mix(c,vec3(.75,.75,.15),top*.8);c=mix(c,vec3(1.,.75,.4),.45*smoothstep(.9997,.99985,fib(n,170.).w)*smoothstep(-.6,.6,p.y));return M(c,.18,.8,.2);}
  if(uKind==PEACH){float b=smoothstep(-.5,.7,p.x*.7+p.y*.5+(f-.5)*1.5);return M(mix(vec3(1.,.62,.26),vec3(.95,.2,.18),b),.7,.15,.55);}
@@ -162,7 +162,7 @@ Mat face(vec3 p){ // 切面
   float s=0.;for(int i=0;i<19;i++){float R=i<7?.36:.63;float b=i<7?float(i)/7.*2.*PI:float(i)/12.*2.*PI+.3;vec2 v=q.xz-R*vec2(cos(b),sin(b));v*=rot(b);v.y*=1.9;s=max(s,smoothstep(.062,.05,length(v)));}
   c=mix(c,vec3(.03,.012,.01),s);return M(c,mix(.3,.15,s),.7,.5);}
  if(uKind==ORANGE||uKind==LEMON){bool L=uKind==LEMON;float R=r+dep;float m=seg(a,L?9.:10.);float pulp=fbm(vec3(cos(a)*r*7.+r*3.,sin(a)*r*7.,r*4.))+.35*noise(vec3(a*22.,r*7.,1.));
-  vec3 c=L?mix(vec3(.96,.8,.12),vec3(1.,.95,.42),pulp):mix(vec3(1.,.36,.0),vec3(1.,.62,.1),pulp);vec3 pith=L?vec3(1.,.97,.78):vec3(1.,.9,.68);
+  vec3 c=L?mix(vec3(.96,.8,.12),vec3(1.,.95,.42),pulp):mix(vec3(1.,.2,.0),vec3(1.,.4,.03),pulp);vec3 pith=L?vec3(1.,.97,.78):vec3(1.,.9,.68);
   float line=smoothstep(.028,.01,(1.-m)*r*.33);c=mix(c,pith,line*.9);c=mix(c,pith,smoothstep(.1,.06,r));c=mix(c,pith,smoothstep(.105,.085,dep));c=mix(c,L?vec3(1.,.8,.05):vec3(1.,.45,.02),smoothstep(.045,.03,dep));return M(c,.16,.9,.6);}
  if(uKind==APPLE||uKind==GOLDEN){vec3 c=mix(vec3(.99,.93,.66),vec3(1.,.97,.82),f);if(uKind==GOLDEN)c=mix(c,vec3(1.,.8,.25),.55);float st=.26+.09*cos(a*5.);c=mix(c,vec3(.86,.82,.45),.6*smoothstep(.02,.0,abs(r-st)));
   for(int i=0;i<5;i++){float b=float(i)/5.*2.*PI;vec2 v=q.xz-.2*vec2(cos(b),sin(b));v*=rot(b);v.y*=2.;c=mix(c,vec3(.93,.86,.55),smoothstep(.13,.1,length(v)));c=mix(c,vec3(.2,.07,.02),smoothstep(.08,.065,length(v)));}

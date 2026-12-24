@@ -1,6 +1,6 @@
 {
   "name": "crazy-fruits",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "疯狂的水果：电视端双手体感切水果游戏",

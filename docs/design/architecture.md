@@ -45,4 +45,4 @@ PlayerTracker → GestureEngine（每人一个）：坐标映射 → 平滑 → 
 - 游戏网页本身禁止联网，联网只由外壳完成。
 - 没有用 WebSocket：手机页面每 3 秒取一次状态已经够用。
 
-所有图形和音效都由代码生成（`game/assets/textures.ts`、`game/managers/AudioManager.ts`），没有外部素材。
+图形和声音都由 `tools/` 里的程序预先生成，放在 `game/assets/`，来源见[素材来源](../credits.md)。`textures.ts` 只画汁液、光晕、按钮等小图；`AudioManager.ts` 播放音效，`MusicPlayer.ts` 播放背景音乐，两者共用一个音频上下文。背景和曲目登记在 `shared/config/themes.ts`。
