@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -44,6 +45,8 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
     private var cameraState = CameraState.IDLE
     private var players = 1
     private var visible = false
+    /** 玩家主动退出。 */
+    private var exiting = false
     /** 首页已经画到屏幕上。在那之前不启动识别。 */
     private var pageDrawn = false
     private var reloadOnReturn = false
@@ -116,10 +119,13 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
     override fun onDestroy() {
         cameraWanted = false
         updateCamera()
-        // 必须先从窗口移除再销毁，否则图形资源不会正常释放，同一进程里再次打开游戏时画面可能空白。
+        // 先从窗口移除再销毁，否则图形资源不会正常释放。
         setContentView(View(this))
         webView.destroy()
         super.onDestroy()
+        // 退出时连进程一起结束：摄像头和内存立即释放，下次打开从干净的状态开始。
+        // 旧版系统网页组件在同一进程里第二次创建画布时，模拟器上每次都是空白。
+        if (exiting) Process.killProcess(Process.myPid())
     }
 
     // —— 摄像头 ——
@@ -252,7 +258,10 @@ class MainActivity : Activity(), GameBridge.Host, LanService.Host {
         startActivity(Intent(this, DiagnosticsActivity::class.java))
     }
 
-    override fun exitApp() = runOnUiThread { finish() }
+    override fun exitApp() = runOnUiThread {
+        exiting = true
+        finish()
+    }
 
     private companion object {
         const val REQUEST_CAMERA = 1
