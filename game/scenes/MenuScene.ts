@@ -7,7 +7,8 @@ const HELP = [
   '3. 挥动任意一只手切开水果，两只手可以同时切。',
   '4. 短时间内连续切中会形成连击，从第 3 连击起有奖励分。',
   '5. 漏掉水果、切到带红叉的炸弹，各扣一颗心；心用完本局结束。',
-  '6. 游戏中按遥控器“返回”或“确认”键暂停。',
+  '6. 双人游戏时两人并排站，左边的人主要切左侧，得分和心共用。',
+  '7. 游戏中按遥控器“返回”或“确认”键暂停。',
   '没有摄像头时，也可以用遥控器方向键或鼠标切水果。',
 ];
 
@@ -28,15 +29,17 @@ export class MenuScene extends BaseScene {
     this.title(CENTER_X, 230, '疯狂的水果', 190);
     this.text(CENTER_X, 385, 'CRAZY FRUITS', 46, { color: '#d8fbff', fontStyle: 'bold', letterSpacing: 14 });
 
-    this.button({
-      x: CENTER_X, y: 560, width: 620, height: 130, fontSize: 58, primary: true,
-      label: '开始游戏 · 经典模式',
-      onPress: () => this.scene.start('Calibration', { next: 'game' }),
-    });
+    ([1, 2] as const).forEach((players) =>
+      this.button({
+        x: CENTER_X + (players === 1 ? -245 : 245), y: 560, width: 450, height: 130, fontSize: 58, primary: true,
+        label: players === 1 ? '单人游戏' : '双人游戏',
+        onPress: () => this.scene.start('Calibration', { next: 'game', players }),
+      }),
+    );
     const items: [string, () => void][] = [
-      ['体感校准', () => this.scene.start('Calibration', { next: 'menu' })],
+      ['体感校准', () => this.scene.start('Calibration', { next: 'menu', players: 1 })],
       ['操作说明', () => this.showHelp()],
-      ['历史成绩', () => this.scene.start('History')],
+      ['历史成绩', () => this.scene.start('History', { players: 1 })],
       ['设置', () => this.scene.start('Settings')],
     ];
     if (native) {
@@ -51,8 +54,11 @@ export class MenuScene extends BaseScene {
       });
     });
 
-    const best = storage.stats().bestScore;
-    if (best > 0) this.text(CENTER_X, 1010, `最高分 ${best}`, 36, { color: '#ffe9a8' });
+    const best = ([1, 2] as const)
+      .map((players) => [players === 1 ? '单人' : '双人', storage.stats(players).bestScore] as const)
+      .filter(([, score]) => score > 0)
+      .map(([name, score]) => `${name}最高分 ${score}`);
+    this.text(CENTER_X, 1010, best.join('　　'), 36, { color: '#ffe9a8' });
   }
 
   protected override onKey(key: RemoteKey): void {
@@ -68,7 +74,7 @@ export class MenuScene extends BaseScene {
     const shade = this.add.rectangle(CENTER_X, CENTER_Y, 1920, 1080, 0x02161d, 0.94).setInteractive();
     shade.on('pointerdown', () => this.closeHelp());
     const parts: Phaser.GameObjects.GameObject[] = [shade, this.title(CENTER_X, 160, '操作说明', 84)];
-    HELP.forEach((line, i) => parts.push(this.text(270, 320 + i * 82, line, 42).setOrigin(0, 0.5)));
+    HELP.forEach((line, i) => parts.push(this.text(270, 290 + i * 80, line, 42).setOrigin(0, 0.5)));
     parts.push(this.text(CENTER_X, 980, '按“确认”或“返回”关闭', 36, { color: '#ffe9a8' }));
     this.help = this.add.container(0, 0, parts).setDepth(200);
   }

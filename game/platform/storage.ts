@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS } from '../../shared/config/game';
 import type { NativeApi, Storage } from '../../shared/interfaces/platform';
-import type { GameResult, GameStats, Settings } from '../../shared/types/game';
+import type { GameResult, GameStats, PlayerCount, Settings } from '../../shared/types/game';
 
 const SETTINGS_KEY = 'crazy-fruits.settings';
 const RESULTS_KEY = 'crazy-fruits.results';
@@ -21,8 +21,9 @@ export class NativeStorage implements Storage {
   loadSettings = () => parse<Partial<Settings>>(this.api.loadSettings(), {});
   saveSettings = (s: Settings) => this.api.saveSettings(JSON.stringify(s));
   saveResult = (r: GameResult) => this.api.saveResult(JSON.stringify(r));
-  topResults = (limit: number) => parse<GameResult[]>(this.api.topResults(limit), []);
-  stats = () => parse<GameStats>(this.api.stats(), { games: 0, bestScore: 0, totalSliced: 0, bestCombo: 0 });
+  topResults = (limit: number, players: PlayerCount) => parse<GameResult[]>(this.api.topResults(limit, players), []);
+  stats = (players: PlayerCount) =>
+    parse<GameStats>(this.api.stats(players), { games: 0, bestScore: 0, totalSliced: 0, bestCombo: 0 });
 }
 
 /** 浏览器端：localStorage。 */
@@ -35,10 +36,10 @@ export class WebStorage implements Storage {
     localStorage.setItem(RESULTS_KEY, JSON.stringify(all));
   };
 
-  topResults = (limit: number) => this.all().sort(byScore).slice(0, limit);
+  topResults = (limit: number, players: PlayerCount) => this.of(players).sort(byScore).slice(0, limit);
 
-  stats = (): GameStats => {
-    const all = this.all();
+  stats = (players: PlayerCount): GameStats => {
+    const all = this.of(players);
     return {
       games: all.length,
       bestScore: Math.max(0, ...all.map((r) => r.score)),
@@ -46,6 +47,11 @@ export class WebStorage implements Storage {
       bestCombo: Math.max(0, ...all.map((r) => r.maxCombo)),
     };
   };
+
+  /** 早期版本的成绩没有人数，都是单人。 */
+  private of(players: PlayerCount): GameResult[] {
+    return this.all().filter((r) => (r.players ?? 1) === players);
+  }
 
   private all(): GameResult[] {
     return parse<GameResult[]>(localStorage.getItem(RESULTS_KEY), []);
@@ -60,7 +66,7 @@ const ALLOWED: { [K in keyof Settings]: readonly Settings[K][] } = {
   sensitivity: ['low', 'medium', 'high'],
   mirror: [true, false],
   rotation: [0, 90, 180, 270],
-  gpu: [true, false],
+  acceleration: ['auto', 'cpu', 'gpu'],
   renderScale: [1, 2],
   debug: [true, false],
 };

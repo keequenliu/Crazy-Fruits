@@ -1,5 +1,5 @@
 import { DIFFICULTIES } from '../../shared/config/game';
-import type { GameResult } from '../../shared/types/game';
+import type { GameResult, PlayerCount } from '../../shared/types/game';
 import type { RemoteKey } from '../platform/keys';
 import { BaseScene, CENTER_X } from './BaseScene';
 
@@ -11,7 +11,7 @@ export class ResultScene extends BaseScene {
   create({ result, isBest }: { result: GameResult; isBest: boolean }): void {
     this.setup();
     const { storage, audio } = this.services;
-    this.title(CENTER_X, 130, isBest ? '新纪录！' : '本局成绩', 110);
+    this.title(CENTER_X, 130, isBest ? '新纪录！' : result.players === 2 ? '双人成绩' : '本局成绩', 110);
 
     this.panel(580, 520, 860, 580);
     this.text(580, 310, '最终得分', 42, { color: '#d8fbff' });
@@ -30,8 +30,8 @@ export class ResultScene extends BaseScene {
     });
 
     this.panel(1400, 520, 640, 580);
-    this.text(1400, 285, '历史最好成绩', 42, { color: '#d8fbff' });
-    storage.topResults(6).forEach((r, i) => {
+    this.text(1400, 285, result.players === 2 ? '双人最好成绩' : '单人最好成绩', 42, { color: '#d8fbff' });
+    storage.topResults(6, result.players).forEach((r, i) => {
       const y = 370 + i * 70;
       const mine = r.playedAt === result.playedAt;
       const color = mine ? '#ffe14d' : '#ffffff';
@@ -42,7 +42,7 @@ export class ResultScene extends BaseScene {
 
     this.button({
       x: CENTER_X - 230, y: 930, width: 420, height: 110, fontSize: 46, primary: true,
-      label: '再来一局', onPress: () => this.replay(),
+      label: '再来一局', onPress: () => this.replay(result.players),
     });
     this.button({
       x: CENTER_X + 230, y: 930, width: 420, height: 110, fontSize: 46,
@@ -57,10 +57,10 @@ export class ResultScene extends BaseScene {
   }
 
   /** 玩家还在摄像头前就直接开局，否则重新校准。 */
-  private replay(): void {
-    const ready = this.services.input.playerReady(performance.now(), 1000);
+  private replay(players: PlayerCount): void {
+    const ready = this.services.input.playersReady(performance.now(), 1000, players);
     if (ready) this.scene.start('Game');
-    else this.scene.start('Calibration', { next: 'game' });
+    else this.scene.start('Calibration', { next: 'game', players });
   }
 }
 

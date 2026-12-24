@@ -25,10 +25,13 @@ import com.crazyfruits.tv.camera.CameraCatalog
 import com.crazyfruits.tv.camera.CameraInfo
 import com.crazyfruits.tv.camera.CameraState
 import com.crazyfruits.tv.camera.MotionPipeline
+import com.crazyfruits.tv.pose.Acceleration
+import com.crazyfruits.tv.pose.AccelerationMemory
 import com.crazyfruits.tv.pose.MotionFrame
+import com.crazyfruits.tv.pose.Verdict
 import com.crazyfruits.tv.storage.AppSettings
 import com.crazyfruits.tv.storage.GameDatabase
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 摄像头检测（设计文档 5.2）。电视上不一定能连调试工具，所以全部结果直接显示在屏幕上，拍照即可反馈。
@@ -40,7 +43,8 @@ class DiagnosticsActivity : Activity() {
     private lateinit var preview: SkeletonView
     private lateinit var cameraButton: Button
     private lateinit var rotationButton: Button
-    private lateinit var gpuButton: Button
+    private lateinit var accelerationButton: Button
+    private lateinit var playersButton: Button
 
     private val main = Handler(Looper.getMainLooper())
     private var pipeline: MotionPipeline? = null
@@ -53,7 +57,9 @@ class DiagnosticsActivity : Activity() {
     private var lastRefreshAt = 0L
     private var fps = 0f
     private var minFps = Float.MAX_VALUE
-    private val personSeen = AtomicBoolean()
+    private var players = 1
+    /** 本轮同时看到的最多人数。 */
+    private val mostPeople = AtomicInteger()
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -102,19 +108,30 @@ class DiagnosticsActivity : Activity() {
         lastFrames = 0
         fps = 0f
         minFps = Float.MAX_VALUE
-        personSeen.set(false)
+        mostPeople.set(0)
         updateButtons()
-        pipeline = MotionPipeline(this, settings.pipelineConfig(), object : MotionPipeline.Listener {
+        pipeline = MotionPipeline(this, settings.pipelineConfig(players), memory(), object : MotionPipeline.Listener {
             override fun onStatus(state: CameraState, detail: String) = runOnUiThread {
                 this@DiagnosticsActivity.state = state
                 this@DiagnosticsActivity.detail = detail
             }
 
-            override fun onFrame(frame: MotionFrame, bitmap: Bitmap) {
-                if (frame.body != null) personSeen.set(true)
-                preview.show(frame, bitmap)
+            override fun onFrame(people: List<MotionFrame>, bitmap: Bitmap) {
+                mostPeople.accumulateAndGet(people.size, ::maxOf)
+                preview.show(people, bitmap)
             }
         }).also { it.start() }
+    }
+
+    /**
+     * 每次都重新比较，结果只用于显示：这里没有游戏画面占用 GPU，比出来的结论不能直接给游戏用。
+     * GPU 崩溃标记与游戏共用，这样在这里崩溃后，游戏也会避开 GPU。
+     */
+    private fun memory(): AccelerationMemory {
+        val shared = settings.accelerationMemory(players, version = "")
+        return object : AccelerationMemory by shared {
+            override var verdict: Verdict? = null
+        }
     }
 
     private fun measure() {
@@ -141,7 +158,8 @@ class DiagnosticsActivity : Activity() {
             appendLine("实际帧率：%.1f（最低 %s）".format(fps, if (minFps == Float.MAX_VALUE) "-" else "%.1f".format(minFps)))
             appendLine("每帧耗时：转换 ${s.convertMs} ms，识别 ${s.inferMs} ms")
             appendLine("使用：#${s.camera?.id ?: "-"} ${s.width}×${s.height}，识别 ${s.delegate}")
-            appendLine("检测到人：${if (personSeen.get()) "是" else "否"}")
+            appendLine("加速：${s.delegateReason}")
+            appendLine("识别人数：最多同时 ${mostPeople.get()} 人（上限 $players）")
             appendLine("运行：${(SystemClock.elapsedRealtime() - startedAt) / 1000} 秒，中断 ${s.interruptions} 次")
         }
         appendLine()
@@ -164,8 +182,10 @@ class DiagnosticsActivity : Activity() {
         state == CameraState.NO_CAMERA -> "系统没有向本应用提供摄像头"
         state == CameraState.ERROR -> "摄像头无法使用"
         state != CameraState.STREAMING -> "正在连接摄像头…"
-        !personSeen.get() -> "已取到画面，请站到摄像头前"
-        fps < 8 -> "能识别到人，但速度偏慢，请试试切换 CPU / GPU"
+        mostPeople.get() == 0 -> "已取到画面，请站到摄像头前"
+        fps < 8 -> "能识别到人，但速度偏慢，请试试切换加速方式或改为 1 人"
+        mostPeople.get() < players -> "可以单人玩；测双人请两人一起站到摄像头前"
+        players == 2 -> "可以双人玩体感"
         else -> "可以玩体感"
     }
 
@@ -183,8 +203,13 @@ class DiagnosticsActivity : Activity() {
             settings.rotation = (settings.rotation + 90) % 360
             restart()
         }
-        gpuButton = button {
-            settings.gpu = !settings.gpu
+        accelerationButton = button {
+            val all = Acceleration.entries
+            settings.acceleration = all[(settings.acceleration.ordinal + 1) % all.size]
+            restart()
+        }
+        playersButton = button {
+            players = 3 - players
             restart()
         }
         val close = button { finish() }.apply { text = "关闭" }
@@ -202,7 +227,7 @@ class DiagnosticsActivity : Activity() {
         }
         val buttons = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            listOf(cameraButton, rotationButton, gpuButton, close).forEach {
+            listOf(cameraButton, rotationButton, accelerationButton, playersButton, close).forEach {
                 addView(it, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             }
         }
@@ -226,7 +251,8 @@ class DiagnosticsActivity : Activity() {
     private fun updateButtons() {
         cameraButton.text = "摄像头：${settings.cameraId?.let { "#$it" } ?: "自动"}"
         rotationButton.text = "旋转：${settings.rotation}°"
-        gpuButton.text = "识别：${if (settings.gpu) "GPU" else "CPU"}"
+        accelerationButton.text = "加速：${settings.acceleration.label}"
+        playersButton.text = "人数：$players"
     }
 
     /** 自动 → 各个摄像头 → 自动。 */

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { FRUITS, GAME_HEIGHT, GAME_WIDTH } from '../../shared/config/game';
+import type { PlayerCount } from '../../shared/types/game';
 import { HANDS, type HandId } from '../../shared/types/motion';
 import { GameSession, type GameEvent, type Target } from '../core/GameSession';
 import { DebugOverlay } from '../objects/DebugOverlay';
@@ -29,7 +30,7 @@ export class GameScene extends BaseScene {
   private scoreText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
   private bigText!: Phaser.GameObjects.Text;
-  private handText!: Record<HandId, Phaser.GameObjects.Text>;
+  private handText: Record<HandId, Phaser.GameObjects.Text>[] = [];
   private overlay: Phaser.GameObjects.GameObject[] = [];
   private drops!: Phaser.GameObjects.Particles.ParticleEmitter;
 
@@ -58,7 +59,7 @@ export class GameScene extends BaseScene {
 
     this.text(60, 58, '得分', 34, { color: '#d8fbff' }).setOrigin(0, 0.5).setDepth(60);
     this.scoreText = this.title(56, 126, '0', 92, '#ffffff').setOrigin(0, 0.5).setDepth(60);
-    this.text(60, 200, `最高 ${storage.stats().bestScore}`, 30, { color: '#ffe9a8' }).setOrigin(0, 0.5).setDepth(60);
+    this.text(60, 200, `最高 ${storage.stats(this.playerCount).bestScore}`, 30, { color: '#ffe9a8' }).setOrigin(0, 0.5).setDepth(60);
     this.hearts = Array.from({ length: this.session.lives.max }, (_, i) =>
       this.image(GAME_WIDTH - 80 - i * 74, 80, 'heart').setDepth(60),
     );
@@ -67,10 +68,8 @@ export class GameScene extends BaseScene {
     this.text(GAME_WIDTH - 60, GAME_HEIGHT - 50, '按“返回”暂停', 30, { color: '#d8fbff' })
       .setOrigin(1, 0.5)
       .setDepth(60);
-    this.handText = {
-      left: this.text(60, GAME_HEIGHT - 50, '', 32).setOrigin(0, 0.5).setDepth(60),
-      right: this.text(290, GAME_HEIGHT - 50, '', 32).setOrigin(0, 0.5).setDepth(60),
-    };
+    const status = (x: number) => this.text(x, GAME_HEIGHT - 50, '', 32).setOrigin(0, 0.5).setDepth(60);
+    this.handText = gesture.players.map((_, i) => ({ left: status(60 + i * 560), right: status(310 + i * 560) }));
     this.cursors = new HandCursors(this, this.services);
     this.debug = settings.debug ? new DebugOverlay(this, this.services, this.text(0, 0, '', 26)) : null;
 
@@ -91,8 +90,8 @@ export class GameScene extends BaseScene {
       this.handle(this.session.update(dt));
       this.handle(this.session.slash(slashes));
       this.refreshCombo();
-      if (!this.session.over && !input.playerReady(now, LOST_MS)) this.showLost();
-    } else if (this.phase === 'lost' && input.playerReady(now, 300)) {
+      if (!this.session.over && !input.playersReady(now, LOST_MS, 1)) this.showLost();
+    } else if (this.phase === 'lost' && input.playersReady(now, 300, 1)) {
       this.resumePlay();
     } else if (this.phase === 'over') {
       this.overMs += delta;
@@ -113,6 +112,10 @@ export class GameScene extends BaseScene {
     }
     if (key === 'back' || key === 'ok') this.pause();
     else this.services.input.remoteSlash(key);
+  }
+
+  private get playerCount(): PlayerCount {
+    return this.services.gesture.count;
   }
 
   // —— 流程 ——
@@ -176,8 +179,8 @@ export class GameScene extends BaseScene {
 
   private finish(): void {
     const { storage } = this.services;
-    const previousBest = storage.stats().bestScore;
-    const result = this.session.result(Date.now());
+    const previousBest = storage.stats(this.playerCount).bestScore;
+    const result = this.session.result(Date.now(), this.playerCount);
     storage.saveResult(result);
     this.scene.start('Result', { result, isBest: result.score > previousBest });
   }
@@ -283,14 +286,16 @@ export class GameScene extends BaseScene {
   private refreshHands(): void {
     const { input, gesture } = this.services;
     if (input.mode === 'manual') {
-      this.handText.left.setText('遥控器 / 鼠标模式').setColor('#d8fbff');
+      this.handText[0].left.setText('遥控器 / 鼠标模式').setColor('#d8fbff');
       return;
     }
-    for (const h of HANDS) {
-      const ok = gesture.hands[h].position !== null;
-      this.handText[h]
-        .setText(`${ok ? '●' : '○'} ${h === 'left' ? '左手' : '右手'}${ok ? '' : '未识别'}`)
-        .setColor(ok ? `#${HAND_COLOR[h].toString(16).padStart(6, '0')}` : '#9fb4ba');
-    }
+    gesture.players.forEach((player, i) => {
+      for (const h of HANDS) {
+        const ok = player.hands[h].position !== null;
+        this.handText[i][h]
+          .setText(`${ok ? '●' : '○'} ${h === 'left' ? '左手' : '右手'}${ok ? '' : '未识别'}`)
+          .setColor(ok ? `#${HAND_COLOR[i][h].toString(16).padStart(6, '0')}` : '#9fb4ba');
+      }
+    });
   }
 }

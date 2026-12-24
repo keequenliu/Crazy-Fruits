@@ -21,24 +21,11 @@ function confidence(p: Landmark): number {
   return p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1 ? 0 : (p.visibility ?? 0);
 }
 
-export function toMotionFrame(landmarks: readonly Landmark[] | undefined, timestamp: number, aspect: number): MotionFrame {
+export function toMotionFrame(landmarks: readonly Landmark[], timestamp: number, aspect: number): MotionFrame {
   const point = (key: keyof typeof INDEX): Keypoint => {
-    const p = landmarks![INDEX[key]];
+    const p = landmarks[INDEX[key]];
     return { x: p.x, y: p.y, confidence: confidence(p) };
   };
-  if (!landmarks) {
-    return {
-      timestamp,
-      aspect,
-      left_wrist_x: 0,
-      left_wrist_y: 0,
-      right_wrist_x: 0,
-      right_wrist_y: 0,
-      left_confidence: 0,
-      right_confidence: 0,
-      body: null,
-    };
-  }
   const l = point('left_wrist');
   const r = point('right_wrist');
   return {

@@ -34,8 +34,8 @@ const OPTIONS = [
     choices: [[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']],
   }),
   option({
-    key: 'gpu', name: '识别加速', hint: '先在“摄像头检测”里比较两种方式的速度', nativeOnly: true,
-    choices: [[false, 'CPU'], [true, 'GPU']],
+    key: 'acceleration', name: '识别加速', hint: '自动：实测后用更快的一种，GPU 出错时换回 CPU', nativeOnly: true,
+    choices: [['auto', '自动'], ['cpu', 'CPU'], ['gpu', 'GPU']],
   }),
   option({
     key: 'renderScale', name: '画面清晰度', hint: '4K 更清晰，但可能变卡', reload: true,

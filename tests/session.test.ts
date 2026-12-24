@@ -110,6 +110,6 @@ describe('经典模式规则', () => {
       ms += 16;
     }
     expect(s.over).toBe(true);
-    expect(s.result(123)).toMatchObject({ mode: 'classic', score: 0, playedAt: 123 });
+    expect(s.result(123, 2)).toMatchObject({ mode: 'classic', players: 2, score: 0, playedAt: 123 });
   });
 });

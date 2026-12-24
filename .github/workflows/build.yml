@@ -48,7 +48,7 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - run: ./gradlew assembleDebug --stacktrace
+      - run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
         working-directory: android
       - name: 检查安装包内容
         run: |

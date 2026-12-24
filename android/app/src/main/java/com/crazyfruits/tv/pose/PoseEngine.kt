@@ -12,28 +12,26 @@ import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 /** 本机人体姿态识别（MediaPipe Pose Landmarker Lite）。创建和调用须在同一线程。 */
 class PoseEngine private constructor(
     private val landmarker: PoseLandmarker,
-    val delegateName: String,
-    /** 请求 GPU 但不可用、已改用 CPU 时的原因。 */
-    val fallbackReason: String?,
+    val gpu: Boolean,
 ) : AutoCloseable {
 
-    fun detect(bitmap: Bitmap, timestampMs: Long): MotionFrame {
+    /** 返回识别到的每个人，顺序不固定；没有人时为空。 */
+    fun detect(bitmap: Bitmap, timestampMs: Long): List<MotionFrame> {
         val result = landmarker.detectForVideo(BitmapImageBuilder(bitmap).build(), timestampMs)
-        val marks = result.landmarks().firstOrNull()
-        return MotionFrame(
-            timestamp = timestampMs,
-            aspect = bitmap.width.toFloat() / bitmap.height,
-            body = marks?.let {
-                MotionFrame.Body(
+        return result.landmarks().map {
+            MotionFrame(
+                timestamp = timestampMs,
+                aspect = bitmap.width.toFloat() / bitmap.height,
+                body = MotionFrame.Body(
                     leftShoulder = joint(it[11]),
                     rightShoulder = joint(it[12]),
                     leftElbow = joint(it[13]),
                     rightElbow = joint(it[14]),
                     leftWrist = joint(it[15]),
                     rightWrist = joint(it[16]),
-                )
-            },
-        )
+                ),
+            )
+        }
     }
 
     override fun close() = landmarker.close()
@@ -47,22 +45,18 @@ class PoseEngine private constructor(
     companion object {
         private const val MODEL = "pose_landmarker_lite.task"
 
-        fun create(context: Context, gpu: Boolean): PoseEngine {
-            if (!gpu) return PoseEngine(open(context, Delegate.CPU), "CPU", null)
-            return try {
-                PoseEngine(open(context, Delegate.GPU), "GPU", null)
-            } catch (e: RuntimeException) {
-                PoseEngine(open(context, Delegate.CPU), "CPU", "GPU 不可用：${e.message}")
-            }
-        }
-
-        private fun open(context: Context, delegate: Delegate): PoseLandmarker {
+        /**
+         * GPU 不可用时抛出 RuntimeException。
+         * @param players 最多识别几个人。人数不足时模型每帧都会重新找人，所以单人时不要设成 2。
+         */
+        fun create(context: Context, gpu: Boolean, players: Int): PoseEngine {
+            val delegate = if (gpu) Delegate.GPU else Delegate.CPU
             val options = PoseLandmarker.PoseLandmarkerOptions.builder()
                 .setBaseOptions(BaseOptions.builder().setModelAssetPath(MODEL).setDelegate(delegate).build())
                 .setRunningMode(RunningMode.VIDEO)
-                .setNumPoses(1)
+                .setNumPoses(players)
                 .build()
-            return PoseLandmarker.createFromOptions(context, options)
+            return PoseEngine(PoseLandmarker.createFromOptions(context, options), gpu)
         }
     }
 }

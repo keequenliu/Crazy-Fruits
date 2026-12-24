@@ -52,6 +52,5 @@ describe('数据边界', () => {
     expect(f.left_confidence).toBe(0.9);
     expect(f.right_confidence).toBe(0);
     expect(f.body!.right_shoulder.x).toBe(0.12);
-    expect(toMotionFrame(undefined, 5, 1.5).body).toBeNull();
   });
 });

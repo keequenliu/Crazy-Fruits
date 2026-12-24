@@ -1,6 +1,6 @@
 import type { MotionSource, WebApi } from '../shared/interfaces/platform';
 import type { Settings } from '../shared/types/game';
-import { GestureEngine } from './gesture/GestureEngine';
+import { PlayerTracker } from './gesture/PlayerTracker';
 import { InputManager } from './input/InputManager';
 import { NativeMotionSource } from './input/NativeMotionSource';
 import { AudioManager } from './managers/AudioManager';
@@ -27,7 +27,7 @@ export class Services {
   readonly native = native;
   readonly keys = new RemoteKeys();
   readonly audio = new AudioManager();
-  readonly gesture = new GestureEngine();
+  readonly gesture = new PlayerTracker();
   readonly storage = native ? new NativeStorage(native) : new WebStorage();
   readonly settings: Settings = sanitizeSettings(this.storage.loadSettings());
   readonly input: InputManager;
@@ -65,7 +65,7 @@ export class Services {
 
   private webApi(): WebApi {
     return {
-      onPose: (frame) => nativeSource?.listener?.onFrame(frame),
+      onPose: (frames) => nativeSource?.listener?.onFrames(frames),
       onCameraStatus: (status) => nativeSource?.listener?.onStatus(status),
       onKey: (key) => this.keys.emit(key as RemoteKey),
       onLifecycle: (state) => this.lifecycle(state),

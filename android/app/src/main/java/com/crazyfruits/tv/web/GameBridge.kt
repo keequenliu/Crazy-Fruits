@@ -12,14 +12,14 @@ class GameBridge(
     private val host: Host,
 ) {
     interface Host {
-        fun startCamera()
+        fun startCamera(players: Int)
         fun stopCamera()
         fun openDiagnostics()
         fun exitApp()
     }
 
     @JavascriptInterface
-    fun startCamera() = host.startCamera()
+    fun startCamera(players: Int) = host.startCamera(players.coerceIn(1, 2))
 
     @JavascriptInterface
     fun stopCamera() = host.stopCamera()
@@ -36,10 +36,10 @@ class GameBridge(
     fun saveResult(json: String) = db.saveResult(JSONObject(json))
 
     @JavascriptInterface
-    fun topResults(limit: Int): String = db.topResults(limit).toString()
+    fun topResults(limit: Int, players: Int): String = db.topResults(limit, players).toString()
 
     @JavascriptInterface
-    fun stats(): String = db.stats().toString()
+    fun stats(players: Int): String = db.stats(players).toString()
 
     @JavascriptInterface
     fun openDiagnostics() = host.openDiagnostics()

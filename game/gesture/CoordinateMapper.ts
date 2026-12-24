@@ -20,6 +20,9 @@ const MIN_SHOULDER_WIDTH = 0.04;
 export class CoordinateMapper {
   mirror = true;
   regionScale = 1;
+  /** 控制区域对应画布的哪一段（横向，0–1）；单人为整个画布。 */
+  center = 0.5;
+  span = 1;
   private region: Region | null = null;
   private lastTimestamp = 0;
 
@@ -52,7 +55,7 @@ export class CoordinateMapper {
     const h = (w * GAME_HEIGHT) / GAME_WIDTH;
     const u = (x * aspect - cx) / w;
     return {
-      x: (0.5 + (this.mirror ? -u : u)) * GAME_WIDTH,
+      x: (this.center + (this.mirror ? -u : u) * this.span) * GAME_WIDTH,
       y: (0.5 + (y - cy) / h) * GAME_HEIGHT,
     };
   }

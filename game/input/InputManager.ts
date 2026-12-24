@@ -1,7 +1,8 @@
 import { GAME_HEIGHT, GAME_WIDTH } from '../../shared/config/game';
 import type { CameraStatus, MotionListener, MotionSource } from '../../shared/interfaces/platform';
+import type { PlayerCount } from '../../shared/types/game';
 import type { MotionFrame, Point } from '../../shared/types/motion';
-import type { GestureEngine } from '../gesture/GestureEngine';
+import type { PlayerTracker } from '../gesture/PlayerTracker';
 import type { RemoteKey } from '../platform/keys';
 
 export type InputMode = 'motion' | 'manual';
@@ -15,27 +16,27 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export class InputManager implements MotionListener {
   mode: InputMode = 'manual';
   status: CameraStatus = IDLE;
-  onMotionFrame: ((frame: MotionFrame, now: number) => void) | null = null;
   private running = false;
   private frameTimes: number[] = [];
   private remote: Point = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 };
 
   constructor(
-    private readonly engine: GestureEngine,
+    private readonly tracker: PlayerTracker,
     private readonly source: MotionSource,
   ) {}
 
-  startMotion(): void {
+  startMotion(players: PlayerCount): void {
     this.mode = 'motion';
-    if (this.running) return;
+    if (this.running && players === this.tracker.count) return;
+    this.stopMotion();
     this.running = true;
-    this.engine.reset();
-    this.source.start(this);
+    this.tracker.setCount(players);
+    this.source.start(this, players);
   }
 
   retryMotion(): void {
     this.stopMotion();
-    this.startMotion();
+    this.startMotion(this.tracker.count);
   }
 
   stopMotion(): void {
@@ -44,22 +45,21 @@ export class InputManager implements MotionListener {
     this.source.stop();
     this.status = IDLE;
     this.frameTimes = [];
-    this.engine.reset();
+    this.tracker.reset();
   }
 
   useManual(): void {
     this.stopMotion();
     this.mode = 'manual';
-    this.engine.reset();
+    this.tracker.setCount(1);
     this.remote = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 };
   }
 
-  onFrame(frame: MotionFrame): void {
+  onFrames(frames: MotionFrame[]): void {
     if (!this.running) return;
     const now = performance.now();
     this.frameTimes.push(now);
-    this.engine.handleFrame(frame, now);
-    this.onMotionFrame?.(frame, now);
+    this.tracker.handleFrames(frames, now);
   }
 
   onStatus(status: CameraStatus): void {
@@ -72,15 +72,15 @@ export class InputManager implements MotionListener {
     return this.frameTimes.length;
   }
 
-  /** 体感可用：摄像头在出画面，并且最近看到玩家。 */
-  playerReady(now: number, withinMs: number): boolean {
-    return this.mode === 'manual' || (this.status.state === 'streaming' && this.engine.playerVisible(now, withinMs));
+  /** 体感可用：摄像头在出画面，并且最近看到至少 need 名玩家。 */
+  playersReady(now: number, withinMs: number, need: number): boolean {
+    return this.mode === 'manual' || (this.status.state === 'streaming' && this.tracker.visible(now, withinMs) >= need);
   }
 
   pointer(p: Point): void {
     if (this.mode !== 'manual') return;
     const now = performance.now();
-    this.engine.pushHand('right', now, now, p);
+    this.tracker.players[0].pushHand('right', now, now, p);
     this.remote = { ...p };
   }
 
@@ -97,7 +97,7 @@ export class InputManager implements MotionListener {
     };
     if (to.x === from.x && to.y === from.y) return;
     this.remote = to;
-    this.engine.pushSlash('right', from, to, performance.now());
+    this.tracker.players[0].pushSlash('right', from, to, performance.now());
   }
 
   /** 手动模式下的光标位置。 */

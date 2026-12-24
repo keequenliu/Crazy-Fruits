@@ -1,5 +1,6 @@
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { MotionListener, MotionSource } from '../../shared/interfaces/platform';
+import type { PlayerCount } from '../../shared/types/game';
 import { toMotionFrame } from './landmarks';
 
 /** 电脑浏览器：用电脑摄像头和同一个识别模型试玩，不需要电视。 */
@@ -9,9 +10,9 @@ export class WebcamMotionSource implements MotionSource {
   private stream: MediaStream | null = null;
   private landmarker: PoseLandmarker | null = null;
 
-  start(listener: MotionListener): void {
+  start(listener: MotionListener, players: PlayerCount): void {
     this.stop();
-    void this.open(listener, this.run);
+    void this.open(listener, players, this.run);
   }
 
   stop(): void {
@@ -22,7 +23,7 @@ export class WebcamMotionSource implements MotionSource {
     this.landmarker = null;
   }
 
-  private async open(listener: MotionListener, run: number): Promise<void> {
+  private async open(listener: MotionListener, players: PlayerCount, run: number): Promise<void> {
     const stale = () => run !== this.run;
     try {
       listener.onStatus({ state: 'requesting_permission', detail: '' });
@@ -36,7 +37,7 @@ export class WebcamMotionSource implements MotionSource {
       const landmarker = await PoseLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(`${base}wasm`), {
         baseOptions: { modelAssetPath: `${base}pose_landmarker_lite.task`, delegate: 'CPU' },
         runningMode: 'VIDEO',
-        numPoses: 1,
+        numPoses: players,
       });
       if (stale()) return landmarker.close();
       this.landmarker = landmarker;
@@ -59,7 +60,8 @@ export class WebcamMotionSource implements MotionSource {
           last = video.currentTime;
           const now = performance.now();
           const result = landmarker.detectForVideo(video, now);
-          listener.onFrame(toMotionFrame(result.landmarks[0], now, video.videoWidth / video.videoHeight));
+          const aspect = video.videoWidth / video.videoHeight;
+          listener.onFrames(result.landmarks.map((marks) => toMotionFrame(marks, now, aspect)));
         }
         requestAnimationFrame(loop);
       };

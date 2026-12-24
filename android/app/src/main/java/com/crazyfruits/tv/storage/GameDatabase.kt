@@ -9,7 +9,7 @@ import org.json.JSONObject
 
 /** 本机 SQLite：设置和成绩。成绩字段与 shared/types/game.ts 的 GameResult 对应。 */
 class GameDatabase(context: Context, name: String? = "crazy_fruits.db") :
-    SQLiteOpenHelper(context.applicationContext, name, null, 1) {
+    SQLiteOpenHelper(context.applicationContext, name, null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
@@ -23,13 +23,17 @@ class GameDatabase(context: Context, name: String? = "crazy_fruits.db") :
                 max_combo INTEGER NOT NULL,
                 bombs INTEGER NOT NULL,
                 duration_ms INTEGER NOT NULL,
-                played_at INTEGER NOT NULL
+                played_at INTEGER NOT NULL,
+                players INTEGER NOT NULL DEFAULT 1
             )""",
         )
         db.execSQL("CREATE INDEX results_score ON results (score DESC, played_at DESC)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // 第 2 版区分单人和双人，之前的成绩都是单人。
+        if (oldVersion < 2) db.execSQL("ALTER TABLE results ADD COLUMN players INTEGER NOT NULL DEFAULT 1")
+    }
 
     fun getSetting(key: String): String? =
         readableDatabase.rawQuery("SELECT value FROM settings WHERE key = ?", arrayOf(key)).use {
@@ -44,6 +48,10 @@ class GameDatabase(context: Context, name: String? = "crazy_fruits.db") :
         writableDatabase.insertWithOnConflict("settings", null, row, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    fun removeSetting(key: String) {
+        writableDatabase.delete("settings", "key = ?", arrayOf(key))
+    }
+
     fun saveResult(json: JSONObject) {
         val row = ContentValues().apply {
             put("mode", json.getString("mode"))
@@ -54,16 +62,17 @@ class GameDatabase(context: Context, name: String? = "crazy_fruits.db") :
             put("bombs", json.getInt("bombs"))
             put("duration_ms", json.getLong("durationMs"))
             put("played_at", json.getLong("playedAt"))
+            put("players", json.getInt("players"))
         }
         writableDatabase.insertOrThrow("results", null, row)
     }
 
-    fun topResults(limit: Int): JSONArray {
+    fun topResults(limit: Int, players: Int): JSONArray {
         val out = JSONArray()
         readableDatabase.rawQuery(
-            """SELECT mode, difficulty, score, sliced, max_combo, bombs, duration_ms, played_at
-               FROM results ORDER BY score DESC, played_at DESC LIMIT ?""",
-            arrayOf(limit.toString()),
+            """SELECT mode, difficulty, score, sliced, max_combo, bombs, duration_ms, played_at, players
+               FROM results WHERE players = ? ORDER BY score DESC, played_at DESC LIMIT ?""",
+            arrayOf(players.toString(), limit.toString()),
         ).use {
             while (it.moveToNext()) {
                 out.put(
@@ -75,16 +84,18 @@ class GameDatabase(context: Context, name: String? = "crazy_fruits.db") :
                         .put("maxCombo", it.getInt(4))
                         .put("bombs", it.getInt(5))
                         .put("durationMs", it.getLong(6))
-                        .put("playedAt", it.getLong(7)),
+                        .put("playedAt", it.getLong(7))
+                        .put("players", it.getInt(8)),
                 )
             }
         }
         return out
     }
 
-    fun stats(): JSONObject = readableDatabase.rawQuery(
-        "SELECT COUNT(*), IFNULL(MAX(score), 0), IFNULL(SUM(sliced), 0), IFNULL(MAX(max_combo), 0) FROM results",
-        null,
+    fun stats(players: Int): JSONObject = readableDatabase.rawQuery(
+        "SELECT COUNT(*), IFNULL(MAX(score), 0), IFNULL(SUM(sliced), 0), IFNULL(MAX(max_combo), 0) " +
+            "FROM results WHERE players = ?",
+        arrayOf(players.toString()),
     ).use {
         it.moveToFirst()
         JSONObject()

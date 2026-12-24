@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sensitivity: 'medium',
   mirror: true,
   rotation: 0,
-  gpu: false,
+  acceleration: 'auto',
   renderScale: 1,
   debug: false,
 };

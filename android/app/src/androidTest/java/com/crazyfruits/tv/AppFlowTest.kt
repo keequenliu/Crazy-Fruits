@@ -13,7 +13,10 @@ import com.crazyfruits.tv.camera.CameraState
 import com.crazyfruits.tv.camera.MotionPipeline
 import com.crazyfruits.tv.camera.PipelineConfig
 import com.crazyfruits.tv.diagnostics.DiagnosticsActivity
+import com.crazyfruits.tv.pose.Acceleration
 import com.crazyfruits.tv.pose.MotionFrame
+import com.crazyfruits.tv.storage.AppSettings
+import com.crazyfruits.tv.storage.GameDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,18 +36,21 @@ class AppFlowTest {
 
     @Test
     fun pipelineStreamsFramesAndCanBeReopened() {
-        repeat(2) {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val settings = AppSettings(GameDatabase(context, name = null))
+        for (players in 1..2) {
             val frames = CountDownLatch(15)
             val states = mutableListOf<CameraState>()
             val pipeline = MotionPipeline(
-                ApplicationProvider.getApplicationContext(),
-                PipelineConfig(cameraId = null, rotation = 0, gpu = false),
+                context,
+                PipelineConfig(cameraId = null, rotation = 0, acceleration = Acceleration.AUTO, players = players),
+                settings.accelerationMemory(players, "test"),
                 object : MotionPipeline.Listener {
                     override fun onStatus(state: CameraState, detail: String) {
                         states += state
                     }
 
-                    override fun onFrame(frame: MotionFrame, bitmap: Bitmap) = frames.countDown()
+                    override fun onFrame(people: List<MotionFrame>, bitmap: Bitmap) = frames.countDown()
                 },
             )
             pipeline.start()

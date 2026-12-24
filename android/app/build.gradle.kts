@@ -12,8 +12,8 @@ android {
         // 目标电视是 HarmonyOS 4.3（推测兼容 Android 12，API 31），放宽到 API 26。
         minSdk = 26
         targetSdk = 31
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // 电视的 CPU 架构未确认，32 位和 64 位都打进去。
@@ -21,6 +21,10 @@ android {
             // 模拟器测试用：-PemulatorAbi
             if (project.hasProperty("emulatorAbi")) abiFilters += "x86_64"
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     androidResources {
@@ -41,6 +45,7 @@ dependencies {
     // 必须含 armeabi-v7a：电视可能是 32 位系统。0.10.26 就只带了 64 位库，升级时留意。
     implementation("com.google.mediapipe:tasks-vision:0.10.29")
     implementation("androidx.webkit:webkit:1.12.1")
+    testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test:rules:1.6.1")

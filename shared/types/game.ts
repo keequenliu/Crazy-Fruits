@@ -1,6 +1,9 @@
 export type GameMode = 'classic';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Sensitivity = 'low' | 'medium' | 'high';
+/** 识别用什么计算：auto 由外壳实测后选更快的一种。 */
+export type Acceleration = 'auto' | 'cpu' | 'gpu';
+export type PlayerCount = 1 | 2;
 export type Rotation = 0 | 90 | 180 | 270;
 
 export interface Settings {
@@ -11,8 +14,7 @@ export interface Settings {
   mirror: boolean;
   /** 在系统报告的方向之外，再顺时针旋转摄像头画面的角度。 */
   rotation: Rotation;
-  /** 识别使用 GPU。 */
-  gpu: boolean;
+  acceleration: Acceleration;
   /** 渲染倍率：1 为 1920×1080，2 为 3840×2160。 */
   renderScale: 1 | 2;
   /** 游戏中叠加显示骨骼和帧率。 */
@@ -21,6 +23,8 @@ export interface Settings {
 
 export interface GameResult {
   mode: GameMode;
+  /** 双人时得分和生命共用，是两人合计的成绩。 */
+  players: PlayerCount;
   difficulty: Difficulty;
   score: number;
   sliced: number;

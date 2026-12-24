@@ -13,16 +13,16 @@ import com.crazyfruits.tv.pose.MotionFrame
 /** 摄像头画面叠加手臂骨骼，仅用于检测页。画面像照镜子一样左右翻转。 */
 class SkeletonView(context: Context) : View(context) {
     private var picture: Bitmap? = null
-    private var frame: MotionFrame? = null
+    private var people: List<MotionFrame> = emptyList()
     private val box = RectF()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     /** 在识别线程调用；复制一份，避免与下一帧争用。 */
-    fun show(frame: MotionFrame, bitmap: Bitmap) {
+    fun show(people: List<MotionFrame>, bitmap: Bitmap) {
         val copy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
         post {
             picture = copy
-            this.frame = frame
+            this.people = people
             invalidate()
         }
     }
@@ -37,7 +37,7 @@ class SkeletonView(context: Context) : View(context) {
         canvas.save()
         canvas.scale(-1f, 1f, width / 2f, height / 2f)
         canvas.drawBitmap(bitmap, null, box, paint)
-        frame?.body?.let {
+        people.map { it.body }.forEach {
             line(canvas, Color.WHITE, it.leftShoulder, it.rightShoulder)
             line(canvas, LEFT, it.leftShoulder, it.leftElbow, it.leftWrist)
             line(canvas, RIGHT, it.rightShoulder, it.rightElbow, it.rightWrist)

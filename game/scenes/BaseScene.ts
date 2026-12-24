@@ -33,7 +33,6 @@ export abstract class BaseScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unlisten();
       this.services.onBackground = null;
-      this.services.input.onMotionFrame = null;
     });
   }
 

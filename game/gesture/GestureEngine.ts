@@ -9,6 +9,15 @@ const SWAP_RATIO = 0.4;
 /** 互换判断只在位移足够大时进行，像素。 */
 const SWAP_MIN_DISTANCE = 260;
 
+/** 没有场景取用时最多保留的帧数。 */
+const MAX_KEPT_FRAMES = 30;
+
+interface TimedFrame {
+  frame: MotionFrame;
+  /** 收到的本地时间。 */
+  at: number;
+}
+
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** 动作数据 → 双手切割线。不依赖摄像头，也不依赖游戏引擎。 */
@@ -19,6 +28,7 @@ export class GestureEngine {
   lastFrame: MotionFrame | null = null;
   private lastFrameAt = -Infinity;
   private pending: SlashSegment[] = [];
+  private frames: TimedFrame[] = [];
   private swapped = false;
 
   constructor() {
@@ -44,6 +54,8 @@ export class GestureEngine {
   handleFrame(frame: MotionFrame, now: number): void {
     this.lastFrame = frame;
     if (!frame.body) return;
+    this.frames.push({ frame, at: now });
+    if (this.frames.length > MAX_KEPT_FRAMES) this.frames.shift();
     this.lastFrameAt = now;
     this.mapper.track(frame);
     const left = this.mapper.map(frame.left_wrist_x, frame.left_wrist_y, frame.aspect);
@@ -79,6 +91,13 @@ export class GestureEngine {
     return out;
   }
 
+  /** 取走上次调用以来的原始帧，供校准使用。 */
+  takeFrames(): TimedFrame[] {
+    const out = this.frames;
+    this.frames = [];
+    return out;
+  }
+
   tick(now: number): void {
     for (const h of HANDS) this.hands[h].tick(now);
     if (!this.hands.left.position || !this.hands.right.position) this.swapped = false;
@@ -96,6 +115,7 @@ export class GestureEngine {
     }
     this.mapper.reset();
     this.pending = [];
+    this.frames = [];
     this.swapped = false;
     this.lastFrame = null;
     this.lastFrameAt = -Infinity;

@@ -19,8 +19,10 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import android.view.Surface
+import com.crazyfruits.tv.pose.Acceleration
+import com.crazyfruits.tv.pose.AccelerationMemory
 import com.crazyfruits.tv.pose.MotionFrame
-import com.crazyfruits.tv.pose.PoseEngine
+import com.crazyfruits.tv.pose.PoseRunner
 
 /** 与 shared/interfaces/platform.ts 的 CameraState 对应。 */
 enum class CameraState(val key: String) {
@@ -39,7 +41,9 @@ data class PipelineConfig(
     val cameraId: String?,
     /** 在系统报告的方向之外额外旋转的角度。 */
     val rotation: Int,
-    val gpu: Boolean,
+    val acceleration: Acceleration,
+    /** 最多识别几个人。 */
+    val players: Int,
 )
 
 /** 运行情况，供检测页显示。 */
@@ -48,6 +52,8 @@ data class PipelineStats(
     val width: Int,
     val height: Int,
     val delegate: String,
+    /** 为什么用这种加速方式。 */
+    val delegateReason: String,
     val convertMs: Long,
     val inferMs: Long,
     val frames: Long,
@@ -62,13 +68,14 @@ data class PipelineStats(
 class MotionPipeline(
     context: Context,
     private val config: PipelineConfig,
+    private val memory: AccelerationMemory,
     private val listener: Listener,
 ) {
     /** 回调都在后台线程。 */
     interface Listener {
         fun onStatus(state: CameraState, detail: String)
         /** bitmap 只在回调期间有效。 */
-        fun onFrame(frame: MotionFrame, bitmap: Bitmap)
+        fun onFrame(people: List<MotionFrame>, bitmap: Bitmap)
     }
 
     private val app = context.applicationContext
@@ -77,7 +84,7 @@ class MotionPipeline(
     private val handler = Handler(thread.looper)
     private val converter = YuvConverter()
 
-    private var engine: PoseEngine? = null
+    private var engine: PoseRunner? = null
     private var device: CameraDevice? = null
     private var session: CameraCaptureSession? = null
     private var reader: ImageReader? = null
@@ -95,7 +102,7 @@ class MotionPipeline(
     private var lastTimestamp = 0L
 
     @Volatile
-    var stats = PipelineStats(null, 0, 0, "-", 0, 0, 0, 0, null)
+    var stats = PipelineStats(null, 0, 0, "-", "", 0, 0, 0, 0, null)
         private set
 
     /** 摄像头装回或被别的应用释放后自动恢复。 */
@@ -156,9 +163,7 @@ class MotionPipeline(
                 ?: return report(CameraState.NO_CAMERA, "系统没有向应用提供任何摄像头")
             report(if (failures > 0) CameraState.RECOVERING else CameraState.OPENING, "")
             if (engine == null) {
-                engine = PoseEngine.create(app, config.gpu).also {
-                    stats = stats.copy(delegate = it.delegateName, lastError = it.fallbackReason ?: stats.lastError)
-                }
+                engine = PoseRunner(app, config.acceleration, config.players, memory)
             }
             val size = camera.analysisSize()!!
             info = camera
@@ -245,10 +250,11 @@ class MotionPipeline(
         val t0 = SystemClock.uptimeMillis()
         val bitmap = image.use { if (current == generation) converter.convert(it, rotation) else null } ?: return
         val t1 = SystemClock.uptimeMillis()
-        val frame = try {
+        val runner = engine ?: return
+        val people = try {
             val timestamp = maxOf(t0, lastTimestamp + 1)
             lastTimestamp = timestamp
-            engine!!.detect(bitmap, timestamp)
+            runner.detect(bitmap, timestamp)
         } catch (e: RuntimeException) {
             engine?.close()
             engine = null
@@ -257,9 +263,15 @@ class MotionPipeline(
         val t2 = SystemClock.uptimeMillis()
         lastFrameAt = t2
         failures = 0
-        stats = stats.copy(convertMs = t1 - t0, inferMs = t2 - t1, frames = stats.frames + 1)
+        stats = stats.copy(
+            delegate = runner.delegateName,
+            delegateReason = runner.description,
+            convertMs = t1 - t0,
+            inferMs = t2 - t1,
+            frames = stats.frames + 1,
+        )
         if (state != CameraState.STREAMING) report(CameraState.STREAMING, "")
-        listener.onFrame(frame, bitmap)
+        listener.onFrame(people, bitmap)
     }
 
     /** 出错后自动重试几次，仍不行就报告给玩家。 */

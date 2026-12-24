@@ -1,6 +1,6 @@
 import { DIFFICULTIES, GAME_HEIGHT, RULES } from '../../shared/config/game';
 import { GESTURE } from '../../shared/config/gesture';
-import type { Difficulty, GameResult } from '../../shared/types/game';
+import type { Difficulty, GameResult, PlayerCount } from '../../shared/types/game';
 import type { SlashSegment } from '../../shared/types/motion';
 import { segmentDistance } from '../collision/geometry';
 import { LifeManager } from '../managers/LifeManager';
@@ -104,9 +104,10 @@ export class GameSession {
     return events;
   }
 
-  result(playedAt: number): GameResult {
+  result(playedAt: number, players: PlayerCount): GameResult {
     return {
       mode: 'classic',
+      players,
       difficulty: this.difficulty,
       score: this.score.score,
       sliced: this.score.sliced,

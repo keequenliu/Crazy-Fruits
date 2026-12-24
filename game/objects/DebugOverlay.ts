@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
-import type { Point } from '../../shared/types/motion';
+import type { MotionFrame, Point } from '../../shared/types/motion';
 import type { Services } from '../services';
+import { HAND_COLOR } from './HandCursors';
 
 const W = 400;
 const H = 225;
@@ -21,14 +22,18 @@ export class DebugOverlay {
   }
 
   update(now: number): void {
-    const { gesture, input, settings } = this.services;
+    const { gesture, input } = this.services;
     this.g.clear().fillStyle(0x000000, 0.5).fillRect(X, Y, W, H);
     this.label.setText(
       `识别 ${input.poseFps(now)} FPS  画面 ${Math.round(this.scene.game.loop.actualFps)} FPS\n摄像头：${input.status.state}`,
     );
-    const f = gesture.lastFrame;
-    if (!f?.body || input.mode !== 'motion') return;
-    const at = (p: Point): Point => ({ x: X + (settings.mirror ? 1 - p.x : p.x) * W, y: Y + p.y * H });
+    if (input.mode === 'motion') gesture.players.forEach((p, i) => this.drawArms(p.lastFrame, i));
+  }
+
+  private drawArms(f: MotionFrame | null, player: number): void {
+    if (!f?.body) return;
+    const { mirror } = this.services.settings;
+    const at = (p: Point): Point => ({ x: X + (mirror ? 1 - p.x : p.x) * W, y: Y + p.y * H });
     const lw = { x: f.left_wrist_x, y: f.left_wrist_y };
     const rw = { x: f.right_wrist_x, y: f.right_wrist_y };
     const { left_shoulder: ls, right_shoulder: rs, left_elbow: le, right_elbow: re } = f.body;
@@ -41,7 +46,7 @@ export class DebugOverlay {
       }
     };
     line(0xffffff, ls, rs);
-    line(0x4fe3ff, ls, le, lw);
-    line(0xffb02e, rs, re, rw);
+    line(HAND_COLOR[player].left, ls, le, lw);
+    line(HAND_COLOR[player].right, rs, re, rw);
   }
 }

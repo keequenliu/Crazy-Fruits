@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -19,6 +20,7 @@ import com.crazyfruits.tv.camera.CameraState
 import com.crazyfruits.tv.camera.MotionPipeline
 import com.crazyfruits.tv.diagnostics.DiagnosticsActivity
 import com.crazyfruits.tv.pose.MotionFrame
+import com.crazyfruits.tv.pose.toJson
 import com.crazyfruits.tv.storage.AppSettings
 import com.crazyfruits.tv.storage.GameDatabase
 import com.crazyfruits.tv.web.GameBridge
@@ -34,9 +36,10 @@ class MainActivity : Activity(), GameBridge.Host {
 
     /** 游戏是否需要摄像头；切到后台时先释放，回来再打开。 */
     private var cameraWanted = false
+    private var players = 1
     private var visible = false
     private var reloadOnReturn = false
-    private val latestPose = AtomicReference<MotionFrame?>()
+    private val latestPose = AtomicReference<List<MotionFrame>?>()
     /** 上一帧动作数据网页还没处理完。只在界面线程读写。 */
     private var poseInFlight = false
 
@@ -105,7 +108,8 @@ class MainActivity : Activity(), GameBridge.Host {
 
     // —— 摄像头 ——
 
-    override fun startCamera() = runOnUiThread {
+    override fun startCamera(players: Int) = runOnUiThread {
+        this.players = players
         cameraWanted = true
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             updateCamera()
@@ -128,7 +132,8 @@ class MainActivity : Activity(), GameBridge.Host {
     private fun updateCamera() {
         val shouldRun = cameraWanted && visible
         if (shouldRun && pipeline == null) {
-            pipeline = MotionPipeline(this, appSettings.pipelineConfig(), PipelineListener()).also { it.start() }
+            val memory = appSettings.accelerationMemory(players, "${BuildConfig.VERSION_CODE}/${Build.DISPLAY}")
+            pipeline = MotionPipeline(this, appSettings.pipelineConfig(players), memory, PipelineListener()).also { it.start() }
         } else if (!shouldRun) {
             pipeline?.stop()
             pipeline = null
@@ -138,17 +143,17 @@ class MainActivity : Activity(), GameBridge.Host {
     private inner class PipelineListener : MotionPipeline.Listener {
         override fun onStatus(state: CameraState, detail: String) = runOnUiThread { sendStatus(state, detail) }
 
-        override fun onFrame(frame: MotionFrame, bitmap: Bitmap) {
-            if (latestPose.getAndSet(frame) == null) runOnUiThread { sendPose() }
+        override fun onFrame(people: List<MotionFrame>, bitmap: Bitmap) {
+            if (latestPose.getAndSet(people) == null) runOnUiThread { sendPose() }
         }
     }
 
     /** 等网页处理完上一帧再送最新的一帧：网页卡顿时丢帧，而不是排队造成越来越大的延迟。 */
     private fun sendPose() {
         if (poseInFlight) return
-        val frame = latestPose.getAndSet(null) ?: return
+        val people = latestPose.getAndSet(null) ?: return
         poseInFlight = true
-        webView.evaluateJavascript("window.CrazyFruitsWeb&&CrazyFruitsWeb.onPose(${frame.toJson()})") {
+        webView.evaluateJavascript("window.CrazyFruitsWeb&&CrazyFruitsWeb.onPose(${people.toJson()})") {
             poseInFlight = false
             sendPose()
         }
