@@ -10,6 +10,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb shell am instrument -w com.crazyfruits.tv.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/result.txt"
 adb pull /sdcard/Android/data/com.crazyfruits.tv/files/screenshots "$out/" || true
+# 截图同时以 base64 写进日志，下载不了构建产物时也能查看。
+for f in "$out"/screenshots/*.jpg; do echo "SCREENSHOT $(basename "$f") $(base64 -w 0 "$f")"; done
 adb logcat -d > "$out/logcat.txt"
 if grep -q '^OK (' "$out/result.txt"; then exit 0; fi
 grep -E 'AndroidRuntime|MotionPipeline|chromium|TestRunner' "$out/logcat.txt" | tail -80

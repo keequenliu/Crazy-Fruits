@@ -81,28 +81,37 @@ class AppFlowTest {
 
     private fun waitFor(scenario: ActivityScenario<MainActivity>, condition: String) {
         val deadline = SystemClock.uptimeMillis() + 60_000
-        var last = ""
         while (SystemClock.uptimeMillis() < deadline) {
-            val latch = CountDownLatch(1)
-            scenario.onActivity { activity ->
-                val js = "(function(){try{return !!($condition)}catch(e){return String(e)}})()"
-                activity.webView.evaluateJavascript(js) {
-                    last = it
-                    latch.countDown()
-                }
-            }
-            latch.await(5, TimeUnit.SECONDS)
-            if (last == "true") return
+            if (evaluate(scenario, "!!($condition)") == "true") return
             SystemClock.sleep(300)
         }
         screenshot("failure")
-        throw AssertionError("等待超时：$condition，最后结果 $last")
+        val state = evaluate(
+            scenario,
+            "JSON.stringify([__game.scene.getScenes(true).map(s=>s.scene.key),__services.input.mode," +
+                "__services.input.status,__game.loop.actualFps,document.hasFocus(),navigator.userAgent])",
+        )
+        throw AssertionError("等待超时：$condition，当前状态 $state")
+    }
+
+    private fun evaluate(scenario: ActivityScenario<MainActivity>, expression: String): String {
+        val latch = CountDownLatch(1)
+        var result = "没有响应"
+        scenario.onActivity { activity ->
+            activity.webView.evaluateJavascript("(function(){try{return $expression}catch(e){return String(e)}})()") {
+                result = it
+                latch.countDown()
+            }
+        }
+        latch.await(10, TimeUnit.SECONDS)
+        return result
     }
 
     private fun screenshot(name: String) {
         val dir = instrumentation.targetContext.getExternalFilesDir("screenshots")!!
         instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
-            File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val small = Bitmap.createScaledBitmap(bitmap.copy(Bitmap.Config.ARGB_8888, false), 960, 540, true)
+            File(dir, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 75, it) }
         }
     }
 }

@@ -36,7 +36,9 @@ class MainActivity : Activity(), GameBridge.Host {
     private var cameraWanted = false
     private var visible = false
     private var reloadOnReturn = false
-    private val pendingPose = AtomicReference<MotionFrame?>()
+    private val latestPose = AtomicReference<MotionFrame?>()
+    /** 上一帧动作数据网页还没处理完。只在界面线程读写。 */
+    private var poseInFlight = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +82,7 @@ class MainActivity : Activity(), GameBridge.Host {
             // 检测页可能改了设置，重新加载让游戏读到新值。
             reloadOnReturn = false
             cameraWanted = false
+            poseInFlight = false
             webView.reload()
         }
         call("onLifecycle", "\"resume\"")
@@ -136,10 +139,18 @@ class MainActivity : Activity(), GameBridge.Host {
         override fun onStatus(state: CameraState, detail: String) = runOnUiThread { sendStatus(state, detail) }
 
         override fun onFrame(frame: MotionFrame, bitmap: Bitmap) {
-            // 界面线程忙时只送最新一帧。
-            if (pendingPose.getAndSet(frame) == null) {
-                runOnUiThread { pendingPose.getAndSet(null)?.let { call("onPose", it.toJson()) } }
-            }
+            if (latestPose.getAndSet(frame) == null) runOnUiThread { sendPose() }
+        }
+    }
+
+    /** 等网页处理完上一帧再送最新的一帧：网页卡顿时丢帧，而不是排队造成越来越大的延迟。 */
+    private fun sendPose() {
+        if (poseInFlight) return
+        val frame = latestPose.getAndSet(null) ?: return
+        poseInFlight = true
+        webView.evaluateJavascript("window.CrazyFruitsWeb&&CrazyFruitsWeb.onPose(${frame.toJson()})") {
+            poseInFlight = false
+            sendPose()
         }
     }
 
