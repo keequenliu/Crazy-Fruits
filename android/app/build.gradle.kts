@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.crazyfruits.tv"
-        // 目标电视推测为 HarmonyOS 4.2（兼容 Android 12，API 31），放宽到 API 26。
+        // 目标电视是 HarmonyOS 4.3（推测兼容 Android 12，API 31），放宽到 API 26。
         minSdk = 26
         targetSdk = 31
         versionCode = 1
@@ -38,7 +38,8 @@ android {
 }
 
 dependencies {
-    implementation("com.google.mediapipe:tasks-vision:0.10.26")
+    // 0.10.26 只带 64 位库，32 位系统的电视会装不上；升级前先确认新版本仍含 armeabi-v7a。
+    implementation("com.google.mediapipe:tasks-vision:0.10.14")
     implementation("androidx.webkit:webkit:1.12.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core:1.6.1")

@@ -10,7 +10,7 @@ GestureEngine：坐标映射 → 平滑 → 挥动判定 → 切割线 → GameS
 
 ## 与设计文档 V1.2 的差异
 
-文档中的原生层是 ArkTS + Camera Kit。华为支持文档说明 HarmonyOS 4.x 的智慧屏不能升级到 5 及以上，公开参数显示 4 SE 出厂为 HarmonyOS 4.2，因此按 HarmonyOS 5+ SDK 构建的 ArkTS 应用应该装不上；而 4.x 可以安装安卓安装包。首期外壳因此用安卓实现，放在 `android/`，文档里的 `entry/` 没有建。真机系统版本确认后若结论不同，只需替换外壳，见下文。
+文档中的原生层是 ArkTS + Camera Kit。目标电视实际是 Vision 智慧屏 4，系统版本 4.3（文档写的是 4 SE、6.x/7.x）。华为支持文档说明 HarmonyOS 4.x 的智慧屏不能升级到 5 及以上，因此按 HarmonyOS 5+ SDK 构建的 ArkTS 应用应该装不上；而 4.x 可以安装安卓安装包。首期外壳因此用安卓实现，放在 `android/`，文档里的 `entry/` 没有建。以后换到 5 以上的机型只需替换外壳，见下文。
 
 ## 分层
 
