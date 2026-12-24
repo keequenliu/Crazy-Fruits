@@ -13,6 +13,7 @@ export class HistoryScene extends BaseScene {
 
   create(group: ResultGroup): void {
     this.setup();
+    this.enableHands();
     const { mode, players } = group;
     const { storage } = this.services;
     const stats = storage.stats(group);

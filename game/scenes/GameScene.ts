@@ -1,12 +1,15 @@
 import Phaser from 'phaser';
-import { FRUITS, GAME_HEIGHT, GAME_WIDTH, GOLDEN, MODES, RULES } from '../../shared/config/game';
+import { ACHIEVEMENTS, isDone, readProgress } from '../../shared/config/achievements';
+import { ALL_FRUITS, GAME_HEIGHT, GAME_WIDTH, MODES, RULES, SPECIALS } from '../../shared/config/game';
 import type { GameMode, ResultGroup } from '../../shared/types/game';
 import { HANDS, type HandId } from '../../shared/types/motion';
 import { GameSession, type GameEvent, type Target } from '../core/GameSession';
 import { DebugOverlay } from '../objects/DebugOverlay';
 import { HAND_COLOR, HandCursors } from '../objects/HandCursors';
+import { PlayerShadow } from '../objects/PlayerShadow';
 import type { RemoteKey } from '../platform/keys';
 import { BaseScene, CENTER_X, CENTER_Y } from './BaseScene';
+import type { ResultData } from './ResultScene';
 
 type Phase = 'countdown' | 'playing' | 'paused' | 'lost' | 'over';
 
@@ -15,7 +18,7 @@ const COUNTDOWN_STEP_MS = 700;
 const LOST_MS = 1500;
 const MAX_STEP_MS = 50;
 const OVER_HOLD_MS = 1500;
-const JUICE = new Map([...FRUITS, GOLDEN].map((f) => [f.key, f.juice]));
+const JUICE = new Map(ALL_FRUITS.map((f) => [f.key, f.juice]));
 
 export class GameScene extends BaseScene {
   private mode: GameMode = 'classic';
@@ -28,6 +31,10 @@ export class GameScene extends BaseScene {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private hearts: Phaser.GameObjects.Image[] = [];
   private cursors!: HandCursors;
+  private shadow!: PlayerShadow;
+  private effectText!: Phaser.GameObjects.Text;
+  private versusText: Phaser.GameObjects.Text | null = null;
+  private frost!: Phaser.GameObjects.Rectangle;
   private debug: DebugOverlay | null = null;
   private scoreText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
@@ -77,6 +84,10 @@ export class GameScene extends BaseScene {
       .setDepth(60);
     const status = (x: number) => this.text(x, GAME_HEIGHT - 50, '', 32).setOrigin(0, 0.5).setDepth(60);
     this.handText = gesture.players.map((_, i) => ({ left: status(60 + i * 560), right: status(310 + i * 560) }));
+    this.effectText = this.title(CENTER_X, 215, '', 46, '#b9f1ff').setDepth(60);
+    this.versusText = gesture.count === 2 ? this.text(CENTER_X, 40, '', 36, { fontStyle: 'bold' }).setDepth(60) : null;
+    this.frost = this.add.rectangle(CENTER_X, CENTER_Y, GAME_WIDTH, GAME_HEIGHT, 0x7fd8ff, 0.16).setDepth(2).setVisible(false);
+    this.shadow = new PlayerShadow(this, this.services);
     this.cursors = new HandCursors(this, this.services);
     this.debug = settings.debug ? new DebugOverlay(this, this.services, this.text(0, 0, '', 26)) : null;
 
@@ -98,6 +109,7 @@ export class GameScene extends BaseScene {
       this.handle(this.session.slash(slashes));
       this.refreshCombo();
       this.refreshTimer();
+      this.refreshEffects();
       if (!this.session.over && !input.playersReady(now, LOST_MS, 1)) this.showLost();
     } else if (this.phase === 'lost' && input.playersReady(now, 300, 1)) {
       this.resumePlay();
@@ -107,7 +119,9 @@ export class GameScene extends BaseScene {
     }
 
     for (const t of this.session.targets) this.sprites.get(t.id)?.setPosition(t.x, t.y).setRotation(t.rotation);
+    this.shadow.update(now);
     this.cursors.update(now, delta);
+    if (this.phase === 'paused') this.selectByHand(this.cursors, now, delta);
     this.refreshHands();
     this.debug?.update(now);
   }
@@ -188,9 +202,16 @@ export class GameScene extends BaseScene {
   private finish(): void {
     const { storage } = this.services;
     const previousBest = storage.stats(this.group).bestScore;
+    const before = readProgress(storage.stats);
     const result = this.session.result(Date.now(), this.group.players);
     storage.saveResult(result);
-    this.scene.start('Result', { result, isBest: result.score > previousBest });
+    const after = readProgress(storage.stats);
+    this.scene.start('Result', {
+      result,
+      isBest: result.score > previousBest,
+      playerScores: this.session.playerScores,
+      unlocked: ACHIEVEMENTS.filter((a) => !isDone(a, before) && isDone(a, after)).map((a) => a.name),
+    } satisfies ResultData);
   }
 
   // —— 表现 ——
@@ -206,13 +227,29 @@ export class GameScene extends BaseScene {
           this.showSlice(e.target, e.angle, e.gained);
           this.scoreText.setText(String(this.session.score.score));
           audio.slice(e.combo);
-          if (e.target.type === GOLDEN.key && this.session.timer) {
-            this.floatText(e.target.x, e.target.y + 60, `+${RULES.goldenBonusMs / 1000} 秒`, '#ffe14d');
-          }
+          if (e.critical) this.floatText(e.target.x, e.target.y + 70, '暴击！', '#ff9b3d');
           break;
         case 'multi':
           this.floatText(e.target.x, e.target.y + 70, `一刀 ${e.count} 切 +${e.gained}`, '#ffe14d');
           this.scoreText.setText(String(this.session.score.score));
+          break;
+        case 'special':
+          this.announce(SPECIALS[e.special].effect);
+          audio.fanfare();
+          break;
+        case 'life':
+          this.refreshHearts();
+          this.announce('补一颗心！');
+          audio.fanfare();
+          break;
+        case 'finale':
+          this.announce('疯狂切！');
+          audio.go();
+          break;
+        case 'giant':
+          this.hitGiant(e.target, e.angle, e.count);
+          this.scoreText.setText(String(this.session.score.score));
+          audio.slice(e.count);
           break;
         case 'bomb':
           this.dropSprite(e.target);
@@ -233,6 +270,7 @@ export class GameScene extends BaseScene {
         case 'over':
           this.phase = 'over';
           this.overMs = 0;
+          this.burstGiant();
           this.bigText.setText(this.session.timer ? '时间到！' : '游戏结束').setFontSize(200).setScale(0.6);
           this.tweens.add({ targets: this.bigText, scale: 1, duration: 420, ease: 'Back.easeOut' });
           audio.over();
@@ -246,7 +284,7 @@ export class GameScene extends BaseScene {
     this.sprites.delete(target.id);
   }
 
-  private showSlice(t: Target, angle: number, gained: number): void {
+  private showSlice(t: Target, angle: number, gained: number | null): void {
     this.dropSprite(t);
     const juice = JUICE.get(t.type) ?? 0xffffff;
     const splat = this.image(t.x, t.y, 'splat').setTint(juice).setAlpha(0.85).setRotation(angle).setDepth(1);
@@ -276,7 +314,7 @@ export class GameScene extends BaseScene {
         onComplete: () => half.destroy(),
       });
     }
-    this.floatText(t.x, t.y - t.radius, `+${gained}`, '#ffffff');
+    if (gained !== null) this.floatText(t.x, t.y - t.radius, `+${gained}`, '#ffffff');
   }
 
   private floatText(x: number, y: number, content: string, color: string): void {
@@ -298,7 +336,50 @@ export class GameScene extends BaseScene {
     if (seconds > 0 && seconds <= 5) this.services.audio.tick();
   }
 
+  /** 屏幕中间短暂出现的大字。 */
+  private announce(content: string): void {
+    const label = this.title(CENTER_X, 330, content, 120).setDepth(70).setScale(0.6);
+    this.tweens.add({ targets: label, scale: 1, duration: 220, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: label, alpha: 0, delay: 900, duration: 300, onComplete: () => label.destroy() });
+  }
+
+  private hitGiant(t: Target, angle: number, count: number): void {
+    const sprite = this.sprites.get(t.id);
+    if (sprite) {
+      const base = 1 / this.renderScale;
+      this.tweens.killTweensOf(sprite);
+      sprite.setScale(base * (1.12 + count * 0.004));
+      this.tweens.add({ targets: sprite, scale: base * (1 + count * 0.004), duration: 120 });
+    }
+    this.drops.setParticleTint(JUICE.get(t.type) ?? 0xffffff);
+    this.drops.explode(10, t.x + Math.cos(angle) * 60, t.y + Math.sin(angle) * 60);
+    this.cameras.main.shake(70, 0.004);
+    this.comboText.setText(`${count} 刀！`);
+  }
+
+  /** 结束时巨型水果爆开。 */
+  private burstGiant(): void {
+    const giant = this.session.targets.find((t) => t.kind === 'giant');
+    if (!giant) return;
+    this.dropSprite(giant);
+    this.showSlice(giant, 0.3, null);
+    this.drops.explode(60, giant.x, giant.y);
+    this.cameras.main.shake(300, 0.01);
+  }
+
+  private refreshEffects(): void {
+    const { session } = this;
+    const label = [session.frozen ? '冰冻中' : '', session.doubled ? '得分 ×2' : ''].filter(Boolean).join('　');
+    if (this.effectText.text !== label) this.effectText.setText(label);
+    this.frost.setVisible(session.frozen);
+    if (!this.versusText) return;
+    const [a, b] = session.playerScores;
+    const versus = `左边 ${a}　:　${b} 右边`;
+    if (this.versusText.text !== versus) this.versusText.setText(versus);
+  }
+
   private refreshCombo(): void {
+    if (this.session.targets.some((t) => t.kind === 'giant')) return;
     const { combo } = this.session.score;
     const label = combo >= 2 ? `${combo} 连击！` : '';
     if (this.comboText.text === label) return;

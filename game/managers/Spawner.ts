@@ -1,7 +1,7 @@
-import { BOMB_RADIUS, FRUITS, GAME_HEIGHT, GAME_WIDTH, GOLDEN, RULES, type DifficultySpec, type ModeSpec } from '../../shared/config/game';
+import { BOMB_RADIUS, FRUITS, GAME_HEIGHT, GAME_WIDTH, RULES, SPECIALS, type DifficultySpec, type FruitSpec, type ModeSpec } from '../../shared/config/game';
 
 export interface SpawnSpec {
-  kind: 'fruit' | 'bomb';
+  kind: 'fruit' | 'bomb' | 'giant';
   /** 水果种类；炸弹为 'bomb'。 */
   type: string;
   radius: number;
@@ -40,6 +40,10 @@ export class Spawner {
   /** 同一波的目标各占一条竖向通道，起抛时不会叠在一起。 */
   private wave(fruits: number, withBomb: boolean): SpawnSpec[] {
     const total = fruits + (withBomb ? 1 : 0);
+    const { specials, specialChance } = this.mode;
+    const special = this.random() < specialChance ? specials[Math.floor(this.random() * specials.length)] : null;
+    // 数到第几个水果时换成特殊水果。
+    let untilSpecial = special ? Math.floor(this.random() * fruits) : -1;
     const bombLane = withBomb ? Math.floor(this.random() * total) : -1;
     const lane = (GAME_WIDTH - MARGIN * 2) / total;
     return Array.from({ length: total }, (_, i) => {
@@ -47,10 +51,21 @@ export class Spawner {
       if (i === bombLane) {
         return this.launch({ kind: 'bomb', type: 'bomb', radius: BOMB_RADIUS, points: 0 }, x);
       }
-      const golden = this.random() < this.mode.goldenChance;
-      const f = golden ? GOLDEN : FRUITS[Math.floor(this.random() * FRUITS.length)];
-      return this.launch({ kind: 'fruit', type: f.key, radius: f.radius, points: f.points }, x);
+      return this.fruit(x, special && untilSpecial-- === 0 ? SPECIALS[special] : this.anyFruit());
     });
+  }
+
+  /** 水果雨中的一个水果，不带炸弹。 */
+  extra(): SpawnSpec {
+    return this.fruit(lerp(MARGIN, GAME_WIDTH - MARGIN, this.random()), this.anyFruit());
+  }
+
+  private anyFruit(): FruitSpec {
+    return FRUITS[Math.floor(this.random() * FRUITS.length)];
+  }
+
+  private fruit(x: number, f: FruitSpec): SpawnSpec {
+    return this.launch({ kind: 'fruit', type: f.key, radius: f.radius, points: f.points }, x);
   }
 
   private launch(base: Pick<SpawnSpec, 'kind' | 'type' | 'radius' | 'points'>, x: number): SpawnSpec {

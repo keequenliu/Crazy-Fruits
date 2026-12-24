@@ -13,6 +13,7 @@ export class ModeScene extends BaseScene {
 
   create({ players }: { players: PlayerCount }): void {
     this.setup();
+    this.enableHands();
     const { storage } = this.services;
     this.title(CENTER_X, 140, players === 2 ? '双人游戏 · 选择模式' : '单人游戏 · 选择模式', 90);
     ORDER.forEach((mode, i) => {
@@ -25,7 +26,7 @@ export class ModeScene extends BaseScene {
       this.text(x, 640, best > 0 ? `最高分 ${best}` : '还没有成绩', 34, { color: '#ffe9a8' });
       this.button({
         x, y: 730, width: 400, height: 100, fontSize: 46, primary: true, label: spec.label,
-        onPress: () => this.scene.start('Calibration', { mode, players }),
+        onPress: () => this.play({ mode, players }),
       });
     });
     this.button({ x: CENTER_X, y: 930, width: 420, label: '返回首页', onPress: () => this.scene.start('Menu') });

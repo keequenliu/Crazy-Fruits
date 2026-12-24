@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mirror: true,
   rotation: 0,
   acceleration: 'auto',
+  blade: 'classic',
   renderScale: 1,
   debug: false,
 };
@@ -32,8 +33,17 @@ export const FRUITS: readonly FruitSpec[] = [
   { key: 'kiwi', name: '猕猴桃', radius: 66, points: 15, juice: 0x9bdc3c },
 ];
 
-/** 限时挑战和水果狂欢中偶尔出现的奖励水果：高分，并延长时间。 */
-export const GOLDEN: FruitSpec = { key: 'golden', name: '金苹果', radius: 72, points: 30, juice: 0xffd23c };
+/** 限时模式里偶尔出现的特殊水果，切中后立即生效。 */
+export type SpecialKey = 'golden' | 'freeze' | 'storm' | 'double';
+export const SPECIALS: Record<SpecialKey, FruitSpec & { effect: string }> = {
+  golden: { key: 'golden', name: '金苹果', radius: 72, points: 30, juice: 0xffd23c, effect: '+3 秒' },
+  freeze: { key: 'freeze', name: '冰冻果', radius: 76, points: 10, juice: 0x9be8ff, effect: '时间变慢！' },
+  storm: { key: 'storm', name: '风暴果', radius: 76, points: 10, juice: 0xff7ad9, effect: '水果雨！' },
+  double: { key: 'double', name: '双倍果', radius: 76, points: 10, juice: 0xb98cff, effect: '双倍得分！' },
+};
+/** 限时模式最后出场的巨型水果，可以反复切。 */
+export const GIANT: FruitSpec = { key: 'giant', name: '巨型石榴', radius: 170, points: 5, juice: 0xff2f55 };
+export const ALL_FRUITS: readonly FruitSpec[] = [...FRUITS, ...Object.values(SPECIALS), GIANT];
 
 export const BOMB_RADIUS = 74;
 
@@ -42,11 +52,12 @@ export interface ModeSpec {
   summary: string;
   /** 倒计时长度；null 表示不限时，靠生命结束。 */
   durationMs: number | null;
-  /** 相对难度设定的调整：两波间隔的倍数、每波增加的水果数、炸弹概率的倍数。 */
+  /** 相对难度设定的调整：两波间隔的倍数、每波增加的水果数、炸弹概率的倍数；每波带一个特殊水果的概率。 */
   intervalScale: number;
   extraPerWave: number;
   bombScale: number;
-  goldenChance: number;
+  specialChance: number;
+  specials: readonly SpecialKey[];
 }
 
 export const MODES: Record<GameMode, ModeSpec> = {
@@ -57,16 +68,18 @@ export const MODES: Record<GameMode, ModeSpec> = {
     intervalScale: 1,
     extraPerWave: 0,
     bombScale: 1,
-    goldenChance: 0,
+    specialChance: 0,
+    specials: [],
   },
   timed: {
     label: '限时挑战',
-    summary: '60 秒内拿最高分\n金苹果加时间，炸弹减时间',
+    summary: '60 秒内拿最高分\n特殊水果有惊喜，炸弹减时间',
     durationMs: 60_000,
     intervalScale: 0.75,
     extraPerWave: 1,
     bombScale: 1,
-    goldenChance: 0.08,
+    specialChance: 0.4,
+    specials: ['golden', 'freeze', 'storm', 'double'],
   },
   frenzy: {
     label: '水果狂欢',
@@ -75,7 +88,8 @@ export const MODES: Record<GameMode, ModeSpec> = {
     intervalScale: 0.42,
     extraPerWave: 3,
     bombScale: 0,
-    goldenChance: 0.04,
+    specialChance: 0.16,
+    specials: ['golden', 'freeze', 'double'],
   },
 };
 
@@ -130,6 +144,21 @@ export const RULES = {
   comboBonusMax: 30,
   /** 切中炸弹后短暂免疫，避免一次挥动连扣两条命。 */
   bombImmunityMs: 900,
+  /** 暴击：概率和加分。 */
+  criticalChance: 0.07,
+  criticalBonus: 20,
+  /** 靠生命的模式里，每得这么多分补一颗心。 */
+  lifeEvery: 500,
+  /** 特殊水果的效果时长；冰冻时一切按这个倍数变慢。 */
+  freezeMs: 5000,
+  freezeScale: 0.4,
+  doubleMs: 8000,
+  stormMs: 4000,
+  stormIntervalMs: 170,
+  /** 巨型水果的停留时间、同一只手两次计分的最短间隔、最多切几刀。 */
+  finaleMs: 4500,
+  giantHitMs: 90,
+  giantMaxHits: 40,
   /** 切中金苹果增加、限时挑战中切到炸弹减少的时间。 */
   goldenBonusMs: 3000,
   bombPenaltyMs: 5000,

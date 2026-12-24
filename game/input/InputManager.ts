@@ -16,6 +16,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export class InputManager implements MotionListener {
   mode: InputMode = 'manual';
   status: CameraStatus = IDLE;
+  /** 已完成校准的人数；摄像头一直开着就不必每局重新校准。 */
+  calibrated = 0;
   private running = false;
   private frameTimes: number[] = [];
   private remote: Point = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 };
@@ -45,6 +47,7 @@ export class InputManager implements MotionListener {
     this.source.stop();
     this.status = IDLE;
     this.frameTimes = [];
+    this.calibrated = 0;
     this.tracker.reset();
   }
 

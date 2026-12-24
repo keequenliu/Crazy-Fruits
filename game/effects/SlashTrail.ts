@@ -10,7 +10,7 @@ export class SlashTrail {
 
   constructor(
     scene: Phaser.Scene,
-    private readonly color: number,
+    public color: number,
     private readonly width: number,
     private readonly lifeMs: number,
   ) {

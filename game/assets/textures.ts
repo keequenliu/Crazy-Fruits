@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { BOMB_RADIUS, FRUITS, GOLDEN } from '../../shared/config/game';
+import { ALL_FRUITS, BOMB_RADIUS } from '../../shared/config/game';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -53,6 +53,15 @@ function dots(ctx: Ctx, r: number, color: string, size: number, count: number): 
   }
 }
 
+/** 特殊水果上的图案。 */
+function emblem(ctx: Ctx, r: number, symbol: string): void {
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.font = `bold ${r * 0.95}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(symbol, 0, r * 0.08);
+}
+
 const LOOKS: Record<string, Look> = {
   watermelon: {
     light: '#7ddc5a', base: '#3fae3c', dark: '#1f7a2c', outline: '#125221',
@@ -104,6 +113,33 @@ const LOOKS: Record<string, Look> = {
       }
       ctx.fill();
       leaf(ctx, r);
+    },
+  },
+  freeze: {
+    light: '#ffffff', base: '#7fd8ff', dark: '#2a86c8', outline: '#14507e',
+    rim: '#e8faff', flesh: '#b9f1ff', core: '#ffffff',
+    detail: (ctx, r) => emblem(ctx, r, '❄'),
+  },
+  storm: {
+    light: '#ffd0f2', base: '#ff6ac8', dark: '#b01f86', outline: '#6d0f52',
+    rim: '#ffe3f6', flesh: '#ff9ade', core: '#ffffff',
+    detail: (ctx, r) => emblem(ctx, r, '⚡'),
+  },
+  double: {
+    light: '#e6d4ff', base: '#a06bff', dark: '#5a2bc0', outline: '#35157d',
+    rim: '#f0e6ff', flesh: '#c7a6ff', core: '#ffffff',
+    detail: (ctx, r) => emblem(ctx, r, '×2'),
+  },
+  giant: {
+    light: '#ff8f8a', base: '#e0283f', dark: '#8f0f2a', outline: '#5a0719',
+    rim: '#ffe6c9', flesh: '#ff3d5c', core: '#ffd0d6', seed: '#8a0f2a',
+    detail(ctx, r) {
+      ctx.fillStyle = '#b3172f';
+      ctx.beginPath();
+      for (const [x, y] of [[-0.24, -0.86], [-0.34, -1.2], [-0.1, -1.02], [0, -1.24], [0.1, -1.02], [0.34, -1.2], [0.24, -0.86]]) {
+        ctx.lineTo(x * r, y * r);
+      }
+      ctx.fill();
     },
   },
   peach: {
@@ -305,7 +341,7 @@ export function createTextures(textures: Phaser.Textures.TextureManager, scale: 
     draw(ctx);
     tex.refresh();
   };
-  for (const f of [...FRUITS, GOLDEN]) {
+  for (const f of ALL_FRUITS) {
     const size = f.radius * FRUIT_TEXTURE_RATIO;
     const look = LOOKS[f.key];
     make(f.key, size, size, true, (c) => drawWhole(c, f.radius, look));

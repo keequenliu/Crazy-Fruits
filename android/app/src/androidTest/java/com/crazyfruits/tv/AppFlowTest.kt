@@ -13,6 +13,7 @@ import com.crazyfruits.tv.camera.CameraState
 import com.crazyfruits.tv.camera.MotionPipeline
 import com.crazyfruits.tv.camera.PipelineConfig
 import com.crazyfruits.tv.diagnostics.DiagnosticsActivity
+import com.crazyfruits.tv.lan.LanService
 import com.crazyfruits.tv.pose.Acceleration
 import com.crazyfruits.tv.pose.MotionFrame
 import com.crazyfruits.tv.storage.AppSettings
@@ -23,6 +24,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -68,14 +71,44 @@ class AppFlowTest {
         instrumentation.setInTouchMode(false)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitFor(scenario, "window.__game && __game.scene.isActive('Menu')")
-            SystemClock.sleep(1500)
+            // 首页就打开摄像头，可以直接用手选。
+            waitFor(scenario, "__services.input.status.state === 'streaming'")
             screenshot("menu")
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitFor(scenario, "__game.scene.isActive('Mode')")
+            SystemClock.sleep(500)
+            screenshot("mode")
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
             waitFor(scenario, "__game.scene.isActive('Calibration') && __services.input.status.state === 'streaming'")
             waitFor(scenario, "__services.input.poseFps(performance.now()) > 0")
             screenshot("calibration")
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            waitFor(scenario, "__game.scene.isActive('Menu') && __services.input.status.state === 'idle'")
+            waitFor(scenario, "__game.scene.isActive('Menu')")
+        }
+    }
+
+    @Test
+    fun phonePageWorksWhileGameIsShown() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitFor(scenario, "window.__game && __game.scene.isActive('Menu')")
+            evaluate(scenario, "CrazyFruitsNative.setLanEnabled(true)")
+            waitFor(scenario, "JSON.parse(CrazyFruitsNative.lanState()).enabled")
+            val code = evaluate(scenario, "JSON.parse(CrazyFruitsNative.lanState()).code").trim('"')
+            assertTrue(String(URL("http://127.0.0.1:${LanService.PORT}/").readBytes()).contains("疯狂的水果"))
+            val change = URL("http://127.0.0.1:${LanService.PORT}/api/settings").openConnection() as HttpURLConnection
+            change.requestMethod = "PUT"
+            change.setRequestProperty("X-Code", code)
+            change.doOutput = true
+            change.outputStream.use { it.write("""{"difficulty":"hard"}""".toByteArray()) }
+            assertEquals(200, change.responseCode)
+            waitFor(scenario, "__services.settings.difficulty === 'hard'")
+            // 网页自己不能联网。
+            evaluate(scenario, "fetch('http://127.0.0.1:${LanService.PORT}/').then(()=>window.__net='open',()=>window.__net='blocked')")
+            waitFor(scenario, "window.__net === 'blocked'")
+            evaluate(scenario, "__game.scene.getScenes(true)[0].scene.start('Network')")
+            SystemClock.sleep(1500)
+            screenshot("network")
+            evaluate(scenario, "CrazyFruitsNative.setLanEnabled(false)")
         }
     }
 

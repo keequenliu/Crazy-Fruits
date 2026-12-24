@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../shared/config/game';
+import { DwellSelector } from '../input/DwellSelector';
+import { HandCursors } from '../objects/HandCursors';
+import type { ResultGroup } from '../../shared/types/game';
 import type { RemoteKey } from '../platform/keys';
 import type { Services } from '../services';
 import { Button, type ButtonOptions } from '../objects/Button';
@@ -14,6 +17,7 @@ type TextStyle = Phaser.Types.GameObjects.Text.TextStyle;
 export abstract class BaseScene extends Phaser.Scene {
   protected buttons: Button[] = [];
   protected focused: Button | null = null;
+  private readonly dwell = new DwellSelector<Button>();
 
   protected get services(): Services {
     return this.registry.get('services') as Services;
@@ -27,6 +31,7 @@ export abstract class BaseScene extends Phaser.Scene {
   protected setup(): void {
     this.buttons = [];
     this.focused = null;
+    this.dwell.reset();
     this.cameras.main.setOrigin(0, 0).setZoom(this.renderScale);
     this.image(CENTER_X, CENTER_Y, 'background').setDepth(-100);
     const unlisten = this.services.keys.listen((key) => this.onKey(key));
@@ -35,6 +40,32 @@ export abstract class BaseScene extends Phaser.Scene {
       this.services.onBackground = null;
       this.services.onSettingsChanged = null;
     });
+  }
+
+  /** 菜单类页面：显示双手光标，手停在按钮上即可按下。遥控器照常可用。 */
+  protected enableHands(): void {
+    const cursors = new HandCursors(this, this.services);
+    const update = (_time: number, delta: number) => {
+      const now = performance.now();
+      const { gesture, input } = this.services;
+      gesture.tick(now);
+      gesture.takeSlashes();
+      if (input.mode !== 'motion') return;
+      cursors.update(now, delta);
+      this.selectByHand(cursors, now, delta);
+    };
+    this.events.on(Phaser.Scenes.Events.UPDATE, update);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, update));
+  }
+
+  protected selectByHand(cursors: HandCursors, now: number, delta: number): void {
+    const pressed = this.dwell.update(cursors.points, this.buttons, now, delta);
+    const { state } = this.dwell;
+    if (state) {
+      this.focus(state.target);
+      cursors.drawProgress(state.at, state.progress);
+    }
+    pressed?.press();
   }
 
   protected onKey(key: RemoteKey): void {
@@ -94,6 +125,7 @@ export abstract class BaseScene extends Phaser.Scene {
   }
 
   protected clearButtons(): void {
+    this.dwell.reset();
     for (const b of this.buttons) b.destroy();
     this.buttons = [];
     this.focused = null;
@@ -105,6 +137,14 @@ export abstract class BaseScene extends Phaser.Scene {
     this.focused = button;
     button.setFocused(true);
     if (!silent) this.services.audio.move();
+  }
+
+  /** 开始一局：已校准的玩家还在摄像头前就直接开局，否则先校准。 */
+  protected play({ mode, players }: ResultGroup): void {
+    const { input } = this.services;
+    const ready = input.mode === 'manual' || (input.calibrated === players && input.playersReady(performance.now(), 1000, players));
+    if (ready) this.scene.start('Game', { mode });
+    else this.scene.start('Calibration', { mode, players });
   }
 
   /** 焦点移到该方向上最近的按钮。 */

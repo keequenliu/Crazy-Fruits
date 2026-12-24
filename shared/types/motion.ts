@@ -46,4 +46,6 @@ export interface SlashSegment {
   to: Point;
   /** 这一段覆盖的时长，毫秒。 */
   durationMs: number;
+  /** 按当前速度往前推算的一小段，抵消识别延迟；只用来切水果，不会切到炸弹。 */
+  predicted?: boolean;
 }
