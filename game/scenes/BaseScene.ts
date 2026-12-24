@@ -129,10 +129,12 @@ export abstract class BaseScene extends Phaser.Scene {
   protected title(x: number, y: number, content: string, size: number, color = '#ffe14d'): Phaser.GameObjects.Text {
     const label = this.text(x, y, content, size, {
       fontFamily: TITLE_FONT,
+      fontStyle: 'bold',
       stroke: '#5a1a00',
       strokeThickness: size * 0.16,
       padding: { x: size * 0.14, y: size * 0.18 },
-      shadow: { offsetX: 0, offsetY: size * 0.05, color: 'rgba(0,0,0,0.55)', blur: size * 0.08, stroke: true, fill: false },
+      // 切中时频繁出现的小字不加模糊阴影，生成更快。
+      shadow: size < 80 ? undefined : { offsetX: 0, offsetY: size * 0.05, color: 'rgba(0,0,0,0.55)', blur: size * 0.08, stroke: true, fill: false },
     });
     // 由亮到深的竖向渐变，字面更立体。
     const { red: r, green: g, blue: b } = Phaser.Display.Color.HexStringToColor(color);

@@ -56,8 +56,8 @@ function drawSplat(ctx: Ctx, r: number, seed: number): void {
   const rnd = seeded(seed * 7919 + 17);
   const n = 26;
   const pts = Array.from({ length: n }, (_, i) => {
-    const long = rnd() < 0.34 ? 0.26 + rnd() * 0.34 : 0;
-    return { a: ((i + rnd() * 0.5) / n) * TAU, d: r * (0.36 + rnd() * 0.12 + long) };
+    const long = rnd() < 0.34 ? 0.2 + rnd() * 0.25 : 0;
+    return { a: ((i + rnd() * 0.5) / n) * TAU, d: r * (0.35 + rnd() * 0.12 + long) };
   });
   ctx.fillStyle = 'rgba(255,255,255,0.92)';
   ctx.beginPath();
@@ -76,7 +76,7 @@ function drawSplat(ctx: Ctx, r: number, seed: number): void {
   }
   for (let i = 0; i < 20; i++) {
     const a = rnd() * TAU;
-    const d = r * (0.62 + rnd() * 0.36);
+    const d = r * (0.55 + rnd() * 0.33);
     const s = r * (0.012 + rnd() * rnd() * 0.06);
     ctx.beginPath();
     ctx.ellipse(Math.cos(a) * d, Math.sin(a) * d, s * (1.2 + rnd()), s, a, 0, TAU);
@@ -183,11 +183,8 @@ export function createTextures(textures: Phaser.Textures.TextureManager, scale: 
     c.fillStyle = '#ffffff';
     circle(c, 0, 0, 13);
     c.fill();
-    c.fillStyle = 'rgba(90,90,90,0.35)';
-    circle(c, 3, 4, 9);
-    c.fill();
-    c.fillStyle = '#ffffff';
-    circle(c, -4, -4, 4);
+    c.fillStyle = 'rgba(120,120,120,0.22)';
+    circle(c, 2, 3, 9);
     c.fill();
   });
   make('glow', 256, 256, (c) => drawGlow(c, 128));

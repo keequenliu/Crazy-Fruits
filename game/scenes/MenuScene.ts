@@ -23,8 +23,8 @@ export class MenuScene extends BaseScene {
 
     ([1, 2] as const).forEach((players) =>
       this.button({
-        x: CENTER_X + (players === 1 ? -245 : 245), y: 560, width: 460, height: 130, fontSize: 58, primary: true,
-        icon: players === 1 ? 'orange' : 'cherry',
+        x: CENTER_X + (players === 1 ? -262 : 262), y: 560, width: 460, height: 130, fontSize: 58, primary: true,
+        icon: players === 1 ? 'orange' : 'watermelon',
         label: players === 1 ? '单人游戏' : '双人游戏',
         onPress: () => this.scene.start('Mode', { players }),
       }),
@@ -83,14 +83,14 @@ export class MenuScene extends BaseScene {
       const label = this.title(CENTER_X + dx, 215 + (i % 2) * 12, char, size, color).setAngle(angle).setScale(0);
       this.tweens.add({ targets: label, scale: 1, delay: 80 + i * 70, duration: 420, ease: 'Back.easeOut' });
     });
-    this.text(CENTER_X, 385, 'CRAZY FRUITS', 50, { fontFamily: TITLE_FONT, color: '#fff1d6', letterSpacing: 14, stroke: '#5a1a00', strokeThickness: 9 });
+    this.text(CENTER_X, 385, 'CRAZY FRUITS', 50, { fontFamily: TITLE_FONT, fontStyle: 'bold', color: '#fff1d6', letterSpacing: 14, stroke: '#5a1a00', strokeThickness: 9 });
   }
 
   private decorate(): void {
     const spots: [string, number, number, number][] = [
-      ['watermelon', 210, 300, 1.45],
+      ['pineapple', 210, 290, 1.6],
       ['blueberry', 395, 520, 1.0],
-      ['pineapple', 150, 640, 1.15],
+      ['cherry', 150, 640, 1.2],
       ['strawberry', 425, 130, 1.0],
       ['grape', 1715, 290, 1.4],
       ['cranberry', 1530, 520, 1.0],

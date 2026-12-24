@@ -57,9 +57,9 @@ export class CalibrationScene extends BaseScene {
     this.title(CENTER_X, 120, data.players === 2 ? '双人体感校准' : '体感校准', 84);
     this.panel(CENTER_X, 480, 1240, 440);
     this.heading = this.text(CENTER_X, 350, '', 76, { fontStyle: 'bold' });
-    this.hint = this.text(CENTER_X, 455, '', 42, {
+    this.hint = this.text(CENTER_X, 410, '', 42, {
       color: '#fff1d6', align: 'center', wordWrap: { width: 1140, useAdvancedWrap: true },
-    });
+    }).setOrigin(0.5, 0);
     this.panels = gesture.players.map((_, player) => {
       const y = data.players === 1 ? 610 : 570 + player * 75;
       const label = (dx: number) => this.text(CENTER_X + dx, y, '', data.players === 1 ? 46 : 38, { fontStyle: 'bold' });

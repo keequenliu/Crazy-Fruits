@@ -145,7 +145,8 @@ Mat skin(vec3 p,vec3 n0){
  if(uKind==DOUBLE){Mat m=M(mix(vec3(1.,.05,.42),vec3(1.,.5,.03),smoothstep(-.1,.1,p.x)),.12,1.,.3);m.emit=m.c*.18;return m;}
  if(uKind==AVOCADO)return M(mix(vec3(.05,.09,.025),vec3(.2,.27,.07),fbm(p*10.)),.5,.4,.05);
  if(uKind==GOLDEN){Mat m=M(vec3(1.,.66,.14),.16,1.,0.);m.metal=1.;m.emit=vec3(.12,.06,.0);return m;}
- if(uKind==FREEZE){float c=fbm(p*5.);Mat m=M(mix(vec3(.25,.62,.95),vec3(.85,.97,1.),smoothstep(.35,.65,c)),.08,1.4,.7);m.emit=vec3(.03,.12,.2);return m;}
+ if(uKind==FREEZE){float y1=-1.,y2=-1.;for(float i=0.;i<34.;i++){float y=1.-(2.*i+1.)/34.,r=sqrt(1.-y*y),b=i*2.399963;float d=dot(vec3(cos(b)*r,y,sin(b)*r),n);if(d>y1){y2=y1;y1=d;}else if(d>y2)y2=d;}
+  float edge=smoothstep(.03,.0,y1-y2);Mat m=M(mix(mix(vec3(.12,.5,.95),vec3(.45,.82,1.),f),vec3(1.),.75*edge),.06,1.6,.7);m.emit=vec3(.02,.12,.24)+edge*.12;return m;}
  if(uKind==STORM)return M(mix(vec3(.85,.03,.38),vec3(1.,.2,.5),f),.3,.6,.4);
  if(uKind==GIANT){float r=abs(sin(a*5.));vec3 c=mix(vec3(.75,.2,.0),vec3(1.,.5,.04),pow(r,.5)*(.7+.5*f));return M(c,.35,.5,.25);}
  if(uKind==BOMB){vec3 c=vec3(.018,.02,.03);vec2 q=p.xy-vec2(0.,-.02);q*=rot(PI/4.);float x=min(abs(q.x),abs(q.y));float l=max(abs(q.x),abs(q.y));float w=noise(p*30.)*.012;

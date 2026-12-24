@@ -20,9 +20,9 @@ export class ModeScene extends BaseScene {
       const x = CENTER_X + (i - 1) * 540;
       const spec = MODES[mode];
       this.panel(x, 520, 490, 560);
-      const icon = this.image(x, 365, ICON[mode]);
+      const icon = this.image(x, 365, ICON[mode]).setDisplaySize(290, 290);
       this.tweens.add({ targets: icon, angle: 14, y: 352, duration: 1400 + i * 150, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      this.text(x, 535, spec.summary, 36, { color: '#fff1d6', align: 'center', lineSpacing: 10 });
+      this.text(x, 535, spec.summary, 33, { color: '#fff1d6', align: 'center', lineSpacing: 10 });
       const best = storage.stats({ mode, players }).bestScore;
       this.text(x, 640, best > 0 ? `最高分 ${best}` : '还没有成绩', 34, { color: '#ffe9a8' });
       this.button({

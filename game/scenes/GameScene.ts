@@ -47,6 +47,7 @@ export class GameScene extends BaseScene {
   /** 平面墙背景上，水果投下的影子。 */
   private shadows = new Map<number, Phaser.GameObjects.Image>();
   private halos = new Map<number, Phaser.GameObjects.Image>();
+  private multiText: Phaser.GameObjects.Text | null = null;
   private fuse!: Phaser.GameObjects.Particles.ParticleEmitter;
 
   constructor() {
@@ -61,6 +62,7 @@ export class GameScene extends BaseScene {
     this.sprites = new Map();
     this.shadows = new Map();
     this.halos = new Map();
+    this.multiText = null;
     this.overlay = [];
     gesture.takeSlashes();
 
@@ -253,7 +255,9 @@ export class GameScene extends BaseScene {
           }
           break;
         case 'multi':
-          this.floatText(e.target.x, e.target.y + 70, `一刀 ${e.count} 切 +${e.gained}`, '#ffe14d');
+          // 一刀切得越多数字越大，只留最新的一条，避免叠字。
+          this.multiText?.destroy();
+          this.multiText = this.floatText(e.target.x, e.target.y + 90, `一刀 ${e.count} 切 +${e.gained}`, '#ffe14d', 72);
           this.scoreText.setText(String(this.session.score.score));
           break;
         case 'special':
@@ -339,9 +343,10 @@ export class GameScene extends BaseScene {
     if (gained !== null) this.floatText(t.x, t.y - t.radius, `+${gained}`, '#ffffff');
   }
 
-  private floatText(x: number, y: number, content: string, color: string): void {
-    const label = this.title(x, y, content, 58, color).setDepth(30);
+  private floatText(x: number, y: number, content: string, color: string, size = 58): Phaser.GameObjects.Text {
+    const label = this.title(x, y, content, size, color).setDepth(30);
     this.tweens.add({ targets: label, y: y - 110, alpha: 0, duration: 850, onComplete: () => label.destroy() });
+    return label;
   }
 
   private refreshHearts(): void {

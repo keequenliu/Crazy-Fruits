@@ -15,10 +15,10 @@ import { ResultScene } from './scenes/ResultScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { Services } from './services';
 
-/** 标题字体要在画第一行字之前就绪；加载不了就用系统字体。 */
+/** 数字仍用系统字体：这款字体的 0 容易看成 D。标题字体要在画第一行字之前就绪；加载不了就用系统字体。 */
 async function loadTitleFont(): Promise<void> {
   try {
-    document.fonts.add(await new FontFace('ZCOOL KuaiLe', `url(${TITLE_FONT_FILE})`).load());
+    document.fonts.add(await new FontFace('ZCOOL KuaiLe', `url(${TITLE_FONT_FILE})`, { unicodeRange: 'U+20-2F, U+3A-10FFFF' }).load());
   } catch (e) {
     console.warn('标题字体加载失败', e);
   }

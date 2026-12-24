@@ -11,22 +11,26 @@ export class Backdrop {
   private image: Phaser.GameObjects.Image | null = null;
   private drift: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
   private wanted: BackgroundKey;
+  private closed = false;
 
   constructor(private readonly scene: Phaser.Scene, key: BackgroundKey, private readonly renderScale: number) {
     this.wanted = key;
+    scene.events.once('shutdown', () => (this.closed = true));
     this.show(key);
   }
 
   show(key: BackgroundKey): void {
     this.wanted = key;
-    const { scene } = this;
-    if (scene.textures.exists(textureKey(key))) return this.apply(key);
-    scene.load.image(textureKey(key), BACKGROUND_FILES[key]);
-    scene.load.once('complete', () => {
+    const { textures } = this.scene;
+    if (textures.exists(textureKey(key))) return this.apply(key);
+    const file = new Image();
+    file.onload = () => {
       // 加载期间可能又换了一张，或已离开页面。
-      if (this.wanted === key && scene.sys.isActive() && scene.textures.exists(textureKey(key))) this.apply(key);
-    });
-    scene.load.start();
+      if (this.wanted !== key || this.closed) return;
+      if (!textures.exists(textureKey(key))) textures.addImage(textureKey(key), file);
+      this.apply(key);
+    };
+    file.src = BACKGROUND_FILES[key];
   }
 
   private apply(key: BackgroundKey): void {
