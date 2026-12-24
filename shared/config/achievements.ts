@@ -25,11 +25,11 @@ export const ACHIEVEMENTS: readonly AchievementSpec[] = [
   { key: 'duo', name: '并肩作战', hint: '完成 1 局双人游戏', goal: 1, value: (p) => p.duoGames },
   { key: 'slice500', name: '切菜学徒', hint: '累计切中 500 个', goal: 500, value: (p) => p.sliced },
   { key: 'slice3000', name: '水果大师', hint: '累计切中 3000 个', goal: 3000, value: (p) => p.sliced },
-  { key: 'combo15', name: '连击好手', hint: '达成 15 连击', goal: 15, value: (p) => p.bestCombo },
-  { key: 'combo40', name: '停不下来', hint: '达成 40 连击', goal: 40, value: (p) => p.bestCombo },
+  { key: 'combo25', name: '连击好手', hint: '达成 25 连击', goal: 25, value: (p) => p.bestCombo },
+  { key: 'combo100', name: '停不下来', hint: '达成 100 连击', goal: 100, value: (p) => p.bestCombo },
   { key: 'classic', name: '稳如磐石', hint: '经典模式得 1500 分', goal: 1500, value: (p) => p.bestScore.classic },
   { key: 'timed', name: '分秒必争', hint: '限时挑战得 2000 分', goal: 2000, value: (p) => p.bestScore.timed },
-  { key: 'frenzy', name: '狂欢之王', hint: '水果狂欢得 4000 分', goal: 4000, value: (p) => p.bestScore.frenzy },
+  { key: 'frenzy', name: '狂欢之王', hint: '水果狂欢得 6000 分', goal: 6000, value: (p) => p.bestScore.frenzy },
   { key: 'legend', name: '疯狂传说', hint: '累计切中 10000 个', goal: 10000, value: (p) => p.sliced },
 ];
 

@@ -1,23 +1,33 @@
 import type Phaser from 'phaser';
+import { GAME_HEIGHT, GAME_WIDTH } from '../../shared/config/game';
 import type { Point } from '../../shared/types/motion';
 import type { Services } from '../services';
 
+const DOWNSCALE = 4;
+
 /** 在水果后面画出玩家上半身的影子，看得到自己站在哪、手伸到哪。只用关键点，不显示摄像头画面。 */
 export class PlayerShadow {
+  /** 先整体画进低分辨率贴图再半透明显示，身体各部分重叠处才不会变深。 */
+  private readonly layer: Phaser.GameObjects.RenderTexture;
   private readonly g: Phaser.GameObjects.Graphics;
 
   constructor(
     scene: Phaser.Scene,
     private readonly services: Services,
   ) {
-    this.g = scene.add.graphics().setDepth(1).setAlpha(0.22);
+    this.layer = scene.add
+      .renderTexture(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH / DOWNSCALE, GAME_HEIGHT / DOWNSCALE)
+      .setScale(DOWNSCALE)
+      .setDepth(1)
+      .setAlpha(0.22);
+    this.g = scene.make.graphics({}, false).setScale(1 / DOWNSCALE);
+    scene.events.once('shutdown', () => this.g.destroy());
   }
 
   update(now: number): void {
     this.g.clear();
     const { gesture, input } = this.services;
-    if (input.mode !== 'motion') return;
-    for (const player of gesture.players) {
+    for (const player of input.mode === 'motion' ? gesture.players : []) {
       const f = player.lastFrame;
       if (!f?.body || !player.playerVisible(now, 400)) continue;
       const at = (p: Point) => player.mapper.map(p.x, p.y, f.aspect);
@@ -35,6 +45,7 @@ export class PlayerShadow {
       this.arm(ls, le, player.hands.left.position, w);
       this.arm(rs, re, player.hands.right.position, w);
     }
+    this.layer.clear().draw(this.g).render();
   }
 
   private arm(shoulder: Point, elbow: Point, hand: Point | null, w: number): void {

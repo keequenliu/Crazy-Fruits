@@ -26,7 +26,7 @@ export class ResultScene extends BaseScene {
     if (result.players === 2) {
       const [a, b] = playerScores;
       const verdict = a === b ? '平分秋色' : a > b ? '左边玩家领先' : '右边玩家领先';
-      this.text(CENTER_X, 200, `左边 ${a} 分　右边 ${b} 分　${verdict}`, 36, { color: '#ffe9a8' });
+      this.text(CENTER_X, 842, `左边 ${a} 分　右边 ${b} 分　${verdict}`, 36, { color: '#ffe9a8' });
     }
     if (unlocked.length > 0) {
       this.text(CENTER_X, 1030, `★ 达成成就：${unlocked.join('、')}`, 38, { color: '#ffe14d', fontStyle: 'bold' });

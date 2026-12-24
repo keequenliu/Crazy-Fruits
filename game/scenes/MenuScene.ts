@@ -1,22 +1,8 @@
 import { CAMERA_TEXT } from '../platform/cameraText';
 import type { RemoteKey } from '../platform/keys';
-import { BaseScene, CENTER_X, CENTER_Y } from './BaseScene';
-
-const HELP = [
-  '1. 站在电视前约 2 米处，让摄像头能看到你的上半身和双手。',
-  '2. 校准时举起双手，再左右手各挥一下。',
-  '3. 挥动任意一只手切开水果，两只手可以同时切。',
-  '4. 连续切中形成连击，一刀切中 3 个以上再加分，得分够了会补心。',
-  '5. 经典模式：漏掉水果、切到带红叉的炸弹，各扣一颗心，用完结束。',
-  '6. 限时模式有特殊水果：加时间、变慢、水果雨、双倍；最后切巨型石榴。',
-  '7. 双人游戏时两人并排站，左边的人主要切左侧，页面上方显示各自得分。',
-  '8. 游戏中按遥控器“返回”或“确认”键暂停。',
-  '9. 菜单可以用手选：手停在按钮上一秒。',
-  '没有摄像头时，也可以用遥控器方向键或鼠标切水果。',
-];
+import { BaseScene, CENTER_X } from './BaseScene';
 
 export class MenuScene extends BaseScene {
-  private help: Phaser.GameObjects.Container | null = null;
   private cameraHint!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -25,7 +11,6 @@ export class MenuScene extends BaseScene {
 
   create(): void {
     this.setup();
-    this.help = null;
     const { native, input, storage } = this.services;
     // 首页就打开摄像头，走到电视前就能直接用手操作。
     input.startMotion(1);
@@ -45,7 +30,7 @@ export class MenuScene extends BaseScene {
     );
     const items: [string, () => void][] = [
       ['体感校准', () => this.scene.start('Calibration', { mode: null, players: 1 })],
-      ['操作说明', () => this.showHelp()],
+      ['操作说明', () => this.scene.start('Help')],
       ['成就与刀光', () => this.scene.start('Achievements')],
       ['历史成绩', () => this.scene.start('History', { mode: 'classic', players: 1 })],
       ['设置', () => this.scene.start('Settings')],
@@ -77,26 +62,8 @@ export class MenuScene extends BaseScene {
   }
 
   protected override onKey(key: RemoteKey): void {
-    if (this.help) {
-      if (key === 'ok' || key === 'back') this.closeHelp();
-      return;
-    }
     if (key === 'back') this.services.native?.exitApp();
     else super.onKey(key);
-  }
-
-  private showHelp(): void {
-    const shade = this.add.rectangle(CENTER_X, CENTER_Y, 1920, 1080, 0x02161d, 0.94).setInteractive();
-    shade.on('pointerdown', () => this.closeHelp());
-    const parts: Phaser.GameObjects.GameObject[] = [shade, this.title(CENTER_X, 160, '操作说明', 84)];
-    HELP.forEach((line, i) => parts.push(this.text(270, 250 + i * 72, line, 42).setOrigin(0, 0.5)));
-    parts.push(this.text(CENTER_X, 980, '按“确认”或“返回”关闭', 36, { color: '#ffe9a8' }));
-    this.help = this.add.container(0, 0, parts).setDepth(200);
-  }
-
-  private closeHelp(): void {
-    this.help?.destroy();
-    this.help = null;
   }
 
   private decorate(): void {

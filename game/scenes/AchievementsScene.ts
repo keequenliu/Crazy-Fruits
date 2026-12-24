@@ -38,9 +38,9 @@ export class AchievementsScene extends BaseScene {
       const unlocked = isUnlocked(blade, progress);
       const need = ACHIEVEMENTS.find((a) => a.key === blade.achievement);
       const button = this.button({
-        x: CENTER_X + (i - (BLADES.length - 1) / 2) * 285, y: 875, width: 265, height: 84, fontSize: 34,
+        x: CENTER_X + (i - (BLADES.length - 1) / 2) * 285, y: 875, width: 265, height: 84, fontSize: unlocked ? 36 : 30,
         primary: settings.blade === blade.key,
-        label: unlocked ? blade.name : `🔒 ${blade.name}`,
+        label: unlocked ? blade.name : `${blade.name}（未解锁）`,
         onPress: () => {
           if (!unlocked) return hint.setText(`达成“${need?.name}”（${need?.hint}）后解锁`);
           this.services.update('blade', blade.key);

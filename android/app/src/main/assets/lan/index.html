@@ -21,6 +21,7 @@
   input { width: 100%; margin: 4px 0 12px; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: 8px 4px; border-top: 1px solid var(--line); }
+  th, td:not(:last-child) { white-space: nowrap; }
   th { color: var(--soft); font-weight: 400; font-size: 14px; border: 0; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
   dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
@@ -43,7 +44,7 @@
       <h2>排行榜</h2>
       <div class="tabs" id="modes"></div>
       <div class="tabs" id="players"></div>
-      <table hidden><thead><tr><th>名次<th>得分<th>切中<th>连击<th>难度<th>时间<th>来自</thead><tbody></tbody></table>
+      <table hidden><thead><tr><th>名次<th>得分<th>连击<th>难度<th>时间<th>来自</thead><tbody></tbody></table>
       <p class="soft" id="empty">这一项还没有成绩</p>
       <button id="download">导出全部成绩</button>
     </section>
@@ -63,7 +64,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 const MODES = { classic: '经典模式', timed: '限时挑战', frenzy: '水果狂欢' };
 const PLAYERS = { 1: '单人', 2: '双人' };
-const LEVELS = { easy: '简单', normal: '普通', hard: '困难' };
+const LEVELS = { easy: '简单', normal: '标准', hard: '困难' };
 const CAMERA = { idle: '未使用', requesting_permission: '等待授权', permission_denied: '没有权限', no_camera: '没有摄像头',
   opening: '正在打开', streaming: '正常', recovering: '正在恢复', error: '出错' };
 const SETTINGS = [
@@ -113,7 +114,7 @@ function drawResults() {
   document.querySelector('tbody').replaceChildren(...rows.map((r, i) => {
     const tr = document.createElement('tr');
     const d = new Date(r.playedAt);
-    tr.append(...[i + 1, r.score, r.sliced, r.maxCombo, LEVELS[r.difficulty], `${d.getMonth() + 1}/${d.getDate()}`, r.device].map((v) => el('td', v)));
+    tr.append(...[i + 1, r.score, r.maxCombo, LEVELS[r.difficulty], `${d.getMonth() + 1}/${d.getDate()}`, r.device].map((v) => el('td', v)));
     return tr;
   }));
 }
