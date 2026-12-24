@@ -7,7 +7,6 @@ import { CAMERA_TEXT, isCameraFailure } from '../platform/cameraText';
 import type { RemoteKey } from '../platform/keys';
 import { BaseScene, CENTER_X } from './BaseScene';
 
-
 export interface CalibrationData {
   /** 校准后进入的模式；null 表示只校准，完成后回首页。 */
   mode: GameMode | null;
@@ -109,6 +108,7 @@ export class CalibrationScene extends BaseScene {
   }
 
   private leave(): void {
+    this.services.input.calibrated = this.playerCount;
     if (this.mode) this.scene.start('Game', { mode: this.mode });
     else this.scene.start('Menu');
   }

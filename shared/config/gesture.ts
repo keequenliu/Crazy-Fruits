@@ -25,6 +25,9 @@ export interface GestureConfig {
   trailMs: number;
   /** 切割线宽度，像素。 */
   bladeWidth: number;
+  /** 挥动时刀光往前推算多久，抵消采集和识别的延迟；以及最远推多少像素。 */
+  leadMs: number;
+  maxLead: number;
   /** One Euro 滤波参数：静止时的截止频率和随速度放开的系数。 */
   filterMinCutoff: number;
   filterBeta: number;
@@ -43,6 +46,8 @@ export const GESTURE: GestureConfig = {
   lostMs: 380,
   trailMs: 260,
   bladeWidth: 34,
+  leadMs: 60,
+  maxLead: 170,
   filterMinCutoff: 1.6,
   filterBeta: 0.008,
 };

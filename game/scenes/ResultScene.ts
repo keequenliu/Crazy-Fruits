@@ -1,18 +1,36 @@
 import { DIFFICULTIES, MODES } from '../../shared/config/game';
-import type { GameResult, ResultGroup } from '../../shared/types/game';
+import type { GameResult } from '../../shared/types/game';
 import type { RemoteKey } from '../platform/keys';
 import { BaseScene, CENTER_X } from './BaseScene';
+
+export interface ResultData {
+  result: GameResult;
+  isBest: boolean;
+  /** 每名玩家切出的分数。 */
+  playerScores: readonly number[];
+  /** 这一局新达成的成就名。 */
+  unlocked: readonly string[];
+}
 
 export class ResultScene extends BaseScene {
   constructor() {
     super('Result');
   }
 
-  create({ result, isBest }: { result: GameResult; isBest: boolean }): void {
+  create({ result, isBest, playerScores, unlocked }: ResultData): void {
     this.setup();
+    this.enableHands();
     const { storage, audio } = this.services;
     this.title(CENTER_X, 130, isBest ? '新纪录！' : result.players === 2 ? '双人成绩' : '本局成绩', 110);
 
+    if (result.players === 2) {
+      const [a, b] = playerScores;
+      const verdict = a === b ? '平分秋色' : a > b ? '左边玩家领先' : '右边玩家领先';
+      this.text(CENTER_X, 200, `左边 ${a} 分　右边 ${b} 分　${verdict}`, 36, { color: '#ffe9a8' });
+    }
+    if (unlocked.length > 0) {
+      this.text(CENTER_X, 1030, `★ 达成成就：${unlocked.join('、')}`, 38, { color: '#ffe14d', fontStyle: 'bold' });
+    }
     this.panel(580, 520, 860, 580);
     this.text(580, 310, '最终得分', 42, { color: '#d8fbff' });
     this.title(580, 430, String(result.score), 170);
@@ -42,25 +60,18 @@ export class ResultScene extends BaseScene {
 
     this.button({
       x: CENTER_X - 230, y: 930, width: 420, height: 110, fontSize: 46, primary: true,
-      label: '再来一局', onPress: () => this.replay(result),
+      label: '再来一局', onPress: () => this.play(result),
     });
     this.button({
       x: CENTER_X + 230, y: 930, width: 420, height: 110, fontSize: 46,
       label: '返回首页', onPress: () => this.scene.start('Menu'),
     });
-    if (isBest) audio.fanfare();
+    if (isBest || unlocked.length > 0) audio.fanfare();
   }
 
   protected override onKey(key: RemoteKey): void {
     if (key === 'back') this.scene.start('Menu');
     else super.onKey(key);
-  }
-
-  /** 玩家还在摄像头前就直接开局，否则重新校准。 */
-  private replay({ mode, players }: ResultGroup): void {
-    const ready = this.services.input.playersReady(performance.now(), 1000, players);
-    if (ready) this.scene.start('Game', { mode });
-    else this.scene.start('Calibration', { mode, players });
   }
 }
 

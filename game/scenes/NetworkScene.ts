@@ -17,6 +17,7 @@ export class NetworkScene extends BaseScene {
 
   create(): void {
     this.setup();
+    this.enableHands();
     this.shown = '';
     this.refresh();
     this.time.addEvent({ delay: REFRESH_MS, loop: true, callback: () => this.refresh() });

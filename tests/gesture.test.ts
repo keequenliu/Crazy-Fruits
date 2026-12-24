@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GestureEngine } from '../game/gesture/GestureEngine';
+import { GESTURE } from '../shared/config/gesture';
 import type { Point, SlashSegment } from '../shared/types/motion';
 import { emptyFrame, frame, seeded } from './helpers';
 
@@ -34,7 +35,12 @@ const total = (s: SlashSegment[]) => s.reduce((n, g) => n + Math.hypot(g.to.x - 
 
 describe.each([10, 15, 30])('%i FPS 识别', (fps) => {
   it('一次挥动产生连续的切割线，且只来自挥动的那只手', () => {
-    const s = play(new GestureEngine(), fps, 1200, { left: still(L_OUT), right: swing(R_OUT, L_OUT) });
+    const all = play(new GestureEngine(), fps, 1200, { left: still(L_OUT), right: swing(R_OUT, L_OUT) });
+    const s = all.filter((g) => !g.predicted);
+    // 每次识别后往前推算一小段，长度有上限。
+    const leads = all.filter((g) => g.predicted);
+    expect(leads.length).toBeGreaterThan(0);
+    for (const g of leads) expect(total([g])).toBeLessThanOrEqual(GESTURE.maxLead + 1);
     expect(s.length).toBeGreaterThan(0);
     expect(new Set(s.map((g) => g.hand))).toEqual(new Set(['right']));
     for (let i = 1; i < s.length; i++) expect(s[i].from).toEqual(s[i - 1].to);

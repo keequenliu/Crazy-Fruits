@@ -1,4 +1,5 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
+import { BLADES } from '../../shared/config/blades';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../shared/config/game';
 import { GESTURE } from '../../shared/config/gesture';
 import { HANDS, type HandId, type Point } from '../../shared/types/motion';
@@ -29,7 +30,7 @@ export class HandCursors {
     scene: Phaser.Scene,
     private readonly services: Services,
   ) {
-    this.g = scene.add.graphics().setDepth(41);
+    this.g = scene.add.graphics().setDepth(53);
     this.cursors = HAND_COLOR.flatMap((colors, player) =>
       HANDS.map((hand) => ({
         player,
@@ -45,9 +46,11 @@ export class HandCursors {
     this.g.clear();
     for (const c of this.cursors) {
       const tracker = gesture.players[c.player]?.hands[c.hand];
-      c.trail.draw(tracker?.trail ?? [], now);
+      c.trail.color = this.bladeColor(c.player, c.hand, now);
+      const trail = tracker?.trail ?? [];
+      c.trail.draw(tracker?.aim ? [...trail, tracker.aim] : trail, now);
       const manual = input.mode === 'manual' && c.player === 0 && c.hand === 'right';
-      const target = manual ? input.manualCursor : tracker?.position;
+      const target = manual ? input.manualCursor : (tracker?.aim ?? tracker?.position);
       if (!target) {
         c.shown = null;
         continue;
@@ -64,5 +67,26 @@ export class HandCursors {
       this.g.fillStyle(0xffffff, 1).fillCircle(x, y, 13);
       this.g.lineStyle(5, color, 1).strokeCircle(x, y, 22);
     }
+  }
+
+  /** 当前显示的手的位置，菜单用手操作时使用。 */
+  get points(): Point[] {
+    return this.cursors.flatMap((c) => (c.shown ? [c.shown] : []));
+  }
+
+  /** 手停在按钮上时的进度圈。要在 update 之后调用。 */
+  drawProgress(at: Point, progress: number): void {
+    const from = -Math.PI / 2;
+    this.g.lineStyle(12, 0x04222c, 0.6).strokeCircle(at.x, at.y, 46);
+    this.g.lineStyle(12, 0xffe14d, 1).beginPath().arc(at.x, at.y, 46, from, from + progress * Math.PI * 2).strokePath();
+  }
+
+  private bladeColor(player: number, hand: HandId, now: number): number {
+    const { gesture, settings } = this.services;
+    const colors = gesture.count === 1 ? BLADES.find((b) => b.key === settings.blade)?.colors : null;
+    if (!colors) return HAND_COLOR[player][hand];
+    if (colors !== 'rainbow') return colors[hand];
+    const { color } = Phaser.Display.Color.HSVToRGB((now / 1800 + (hand === 'left' ? 0 : 0.5)) % 1, 0.75, 1) as Phaser.Display.Color;
+    return color;
   }
 }

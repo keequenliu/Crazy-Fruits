@@ -10,11 +10,11 @@ export class SlashTrail {
 
   constructor(
     scene: Phaser.Scene,
-    private readonly color: number,
+    public color: number,
     private readonly width: number,
     private readonly lifeMs: number,
   ) {
-    this.g = scene.add.graphics().setDepth(40);
+    this.g = scene.add.graphics().setDepth(52);
   }
 
   draw(trail: readonly TrailPoint[], now: number): void {

@@ -19,6 +19,8 @@ export class HandTracker {
   position: Point | null = null;
   swinging = false;
   trail: TrailPoint[] = [];
+  /** 挥动中推算的刀尖位置，用于显示。 */
+  aim: TrailPoint | null = null;
 
   private samples: Sample[] = [];
   private lastRaw: Sample | null = null;
@@ -65,14 +67,18 @@ export class HandTracker {
     this.lastSeenAt = now;
     const p: Sample = { t, x: this.fx.filter(raw.x, dt), y: this.fy.filter(raw.y, dt) };
     this.position = { x: p.x, y: p.y };
+    this.aim = null;
     this.samples.push(p);
     while (this.samples.length > 2 && t - this.samples[0].t > c.windowMs) this.samples.shift();
     if (this.samples.length < 2) return [];
 
     const prev = this.samples[this.samples.length - 2];
     const speed = this.speedBetween(prev, p);
-    if (this.swinging) return this.continueSwing(prev, p, speed, now);
-    return speed >= c.startSpeed ? this.tryStart(p, now) : [];
+    const segments = this.swinging
+      ? this.continueSwing(prev, p, speed, now)
+      : speed >= c.startSpeed ? this.tryStart(p, now) : [];
+    if (segments.length > 0) segments.push(this.lead(prev, p, now));
+    return segments;
   }
 
   /** 每个渲染帧调用：清理过期轨迹和丢失的手。 */
@@ -86,6 +92,7 @@ export class HandTracker {
 
   reset(): void {
     this.position = null;
+    this.aim = null;
     this.swinging = false;
     this.samples = [];
     this.lastRaw = null;
@@ -130,6 +137,15 @@ export class HandTracker {
       this.samples = [p];
     }
     return [];
+  }
+
+  /** 摄像头和识别总会慢几十毫秒，按当前速度补上手已经挥过去的一小段。 */
+  private lead(prev: Sample, p: Sample, now: number): SlashSegment {
+    const { leadMs, maxLead } = this.config;
+    const k = Math.min(leadMs / (p.t - prev.t), maxLead / (distance(prev, p) || 1));
+    const to = { x: p.x + (p.x - prev.x) * k, y: p.y + (p.y - prev.y) * k };
+    this.aim = { ...to, at: now };
+    return { player: this.player, hand: this.hand, from: { x: p.x, y: p.y }, to, durationMs: 0, predicted: true };
   }
 
   private segment(from: Sample, to: Sample, now: number): SlashSegment {

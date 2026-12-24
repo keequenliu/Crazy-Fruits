@@ -6,6 +6,8 @@ export class ScoreManager {
   sliced = 0;
   combo = 0;
   maxCombo = 0;
+  /** 双倍得分期间为 2。 */
+  multiplier = 1;
   private lastSliceAt = -Infinity;
 
   /** 切中一个水果，返回本次得分。 */
@@ -15,14 +17,14 @@ export class ScoreManager {
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.sliced++;
     const steps = Math.max(0, this.combo - RULES.comboBonusFrom + 1);
-    const gained = points + Math.min(RULES.comboBonusMax, steps * RULES.comboBonusStep);
-    this.score += gained;
-    return gained;
+    return this.bonus(points + Math.min(RULES.comboBonusMax, steps * RULES.comboBonusStep));
   }
 
   /** 额外奖励分，不影响连击。 */
-  bonus(points: number): void {
-    this.score += points;
+  bonus(points: number): number {
+    const gained = points * this.multiplier;
+    this.score += gained;
+    return gained;
   }
 
   update(now: number): void {

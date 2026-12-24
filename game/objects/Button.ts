@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { Point } from '../../shared/types/motion';
 
 export interface ButtonOptions {
   x: number;
@@ -50,6 +51,10 @@ export class Button {
     this.container = scene.add.container(x, y, [this.bg, this.label]).setDepth(50);
     this.zone = scene.add.zone(x, y, width, height).setInteractive({ useHandCursor: true }).setDepth(51);
     this.draw(false);
+  }
+
+  contains(p: Point): boolean {
+    return Math.abs(p.x - this.x) <= this.w / 2 && Math.abs(p.y - this.y) <= this.h / 2;
   }
 
   press(): void {

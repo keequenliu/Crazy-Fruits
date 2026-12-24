@@ -1,3 +1,5 @@
+import type { BladeKey } from '../config/blades';
+
 export type GameMode = 'classic' | 'timed' | 'frenzy';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Sensitivity = 'low' | 'medium' | 'high';
@@ -15,6 +17,7 @@ export interface Settings {
   /** 在系统报告的方向之外，再顺时针旋转摄像头画面的角度。 */
   rotation: Rotation;
   acceleration: Acceleration;
+  blade: BladeKey;
   /** 渲染倍率：1 为 1920×1080，2 为 3840×2160。 */
   renderScale: 1 | 2;
   /** 游戏中叠加显示骨骼和帧率。 */

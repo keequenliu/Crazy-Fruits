@@ -1,3 +1,4 @@
+import { BLADES } from '../../shared/config/blades';
 import { DEFAULT_SETTINGS } from '../../shared/config/game';
 import type { NativeApi, Storage } from '../../shared/interfaces/platform';
 import type { GameResult, GameStats, ResultGroup, Settings } from '../../shared/types/game';
@@ -68,6 +69,7 @@ const ALLOWED: { [K in keyof Settings]: readonly Settings[K][] } = {
   mirror: [true, false],
   rotation: [0, 90, 180, 270],
   acceleration: ['auto', 'cpu', 'gpu'],
+  blade: BLADES.map((b) => b.key),
   renderScale: [1, 2],
   debug: [true, false],
 };
