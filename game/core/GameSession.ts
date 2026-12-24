@@ -1,8 +1,9 @@
-import { DIFFICULTIES, GAME_HEIGHT, RULES } from '../../shared/config/game';
+import { DIFFICULTIES, GAME_HEIGHT, GOLDEN, MODES, RULES } from '../../shared/config/game';
 import { GESTURE } from '../../shared/config/gesture';
-import type { Difficulty, GameResult, PlayerCount } from '../../shared/types/game';
+import type { Difficulty, GameMode, GameResult, PlayerCount } from '../../shared/types/game';
 import type { SlashSegment } from '../../shared/types/motion';
 import { segmentDistance } from '../collision/geometry';
+import { GameTimer } from '../managers/GameTimer';
 import { LifeManager } from '../managers/LifeManager';
 import { ScoreManager } from '../managers/ScoreManager';
 import { Spawner, type SpawnSpec } from '../managers/Spawner';
@@ -17,6 +18,7 @@ export interface Target extends SpawnSpec {
 export type GameEvent =
   | { type: 'spawn'; target: Target }
   | { type: 'slice'; target: Target; angle: number; gained: number; combo: number }
+  | { type: 'multi'; target: Target; count: number; gained: number }
   | { type: 'bomb'; target: Target }
   | { type: 'miss'; target: Target }
   | { type: 'over' };
@@ -26,25 +28,33 @@ const MAX_REWIND_MS = 120;
 /** 炸弹判定半径收窄，擦边不算。 */
 const BOMB_HIT_RATIO = 0.8;
 
-/** 经典模式的全部规则，不依赖渲染。 */
+/** 三种模式的全部规则，不依赖渲染。 */
 export class GameSession {
   readonly targets: Target[] = [];
   readonly score = new ScoreManager();
-  readonly lives: LifeManager;
+  /** 靠生命结束的模式才有。 */
+  readonly lives: LifeManager | null;
+  /** 限时的模式才有。 */
+  readonly timer: GameTimer | null;
   elapsedMs = 0;
   bombs = 0;
   over = false;
   private nextId = 1;
   private immuneUntil = 0;
+  /** 每只手最近一刀切中的数量，键为玩家加左右手。 */
+  private readonly cuts = new Map<string, { count: number; at: number }>();
   private readonly spawner: Spawner;
 
   constructor(
+    readonly mode: GameMode,
     readonly difficulty: Difficulty,
     random: () => number = Math.random,
   ) {
     const spec = DIFFICULTIES[difficulty];
-    this.lives = new LifeManager(spec.lives);
-    this.spawner = new Spawner(spec, random);
+    const { durationMs } = MODES[mode];
+    this.lives = durationMs === null ? new LifeManager(spec.lives) : null;
+    this.timer = durationMs === null ? null : new GameTimer(durationMs);
+    this.spawner = new Spawner(spec, MODES[mode], random);
   }
 
   update(dtMs: number): GameEvent[] {
@@ -53,6 +63,8 @@ export class GameSession {
     const dt = dtMs / 1000;
     this.elapsedMs += dtMs;
     this.score.update(this.elapsedMs);
+    this.timer?.add(-dtMs);
+    if (this.checkOver(events)) return events;
 
     for (const t of this.targets) {
       t.x += t.vx * dt;
@@ -64,7 +76,8 @@ export class GameSession {
       const t = this.targets[i];
       if (t.vy <= 0 || t.y <= GAME_HEIGHT + t.radius) continue;
       this.targets.splice(i, 1);
-      if (t.kind === 'bomb') continue;
+      // 限时的模式里漏掉水果不惩罚，也不提示。
+      if (t.kind === 'bomb' || !this.lives) continue;
       this.score.breakCombo();
       this.lives.lose();
       events.push({ type: 'miss', target: t });
@@ -89,12 +102,15 @@ export class GameSession {
           t.sliced = true;
           const gained = this.score.slice(t.points, this.elapsedMs);
           events.push({ type: 'slice', target: t, angle, gained, combo: this.score.combo });
+          if (t.type === GOLDEN.key) this.timer?.add(RULES.goldenBonusMs);
+          this.countMulti(s, t, events);
         } else if (this.elapsedMs >= this.immuneUntil) {
           t.sliced = true;
           this.bombs++;
           this.immuneUntil = this.elapsedMs + RULES.bombImmunityMs;
           this.score.breakCombo();
-          this.lives.lose();
+          this.lives?.lose();
+          this.timer?.add(-RULES.bombPenaltyMs);
           events.push({ type: 'bomb', target: t });
           if (this.checkOver(events)) break;
         }
@@ -106,7 +122,7 @@ export class GameSession {
 
   result(playedAt: number, players: PlayerCount): GameResult {
     return {
-      mode: 'classic',
+      mode: this.mode,
       players,
       difficulty: this.difficulty,
       score: this.score.score,
@@ -118,6 +134,18 @@ export class GameSession {
     };
   }
 
+  /** 一刀多切：同一只手短时间内连续切中多个。 */
+  private countMulti(s: SlashSegment, target: Target, events: GameEvent[]): void {
+    const key = `${s.player}-${s.hand}`;
+    const last = this.cuts.get(key);
+    const count = last && this.elapsedMs - last.at <= RULES.multiWindowMs ? last.count + 1 : 1;
+    this.cuts.set(key, { count, at: this.elapsedMs });
+    if (count < RULES.multiFrom || !this.timer) return;
+    const gained = RULES.multiBonus * (count - RULES.multiFrom + 1);
+    this.score.bonus(gained);
+    events.push({ type: 'multi', target, count, gained });
+  }
+
   private hits(s: SlashSegment, t: Target): boolean {
     if (t.kind === 'bomb') return segmentDistance(s.from, s.to, t, t) <= t.radius * BOMB_HIT_RATIO;
     const back = Math.min(s.durationMs, MAX_REWIND_MS) / 1000;
@@ -126,7 +154,7 @@ export class GameSession {
   }
 
   private checkOver(events: GameEvent[]): boolean {
-    if (!this.lives.empty) return false;
+    if (!this.lives?.empty && !this.timer?.expired) return false;
     this.over = true;
     events.push({ type: 'over' });
     return true;

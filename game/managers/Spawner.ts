@@ -1,4 +1,4 @@
-import { BOMB_RADIUS, FRUITS, GAME_HEIGHT, GAME_WIDTH, RULES, type DifficultySpec } from '../../shared/config/game';
+import { BOMB_RADIUS, FRUITS, GAME_HEIGHT, GAME_WIDTH, GOLDEN, RULES, type DifficultySpec, type ModeSpec } from '../../shared/config/game';
 
 export interface SpawnSpec {
   kind: 'fruit' | 'bomb';
@@ -22,17 +22,18 @@ export class Spawner {
 
   constructor(
     private readonly spec: DifficultySpec,
+    private readonly mode: ModeSpec,
     private readonly random: () => number = Math.random,
   ) {}
 
   update(elapsedMs: number): SpawnSpec[] {
     if (elapsedMs < this.nextWaveAt) return [];
     const ramp = Math.min(1, elapsedMs / this.spec.rampMs);
-    this.nextWaveAt = elapsedMs + lerp(...this.spec.waveIntervalMs, ramp) * lerp(0.85, 1.15, this.random());
+    this.nextWaveAt = elapsedMs + lerp(...this.spec.waveIntervalMs, ramp) * this.mode.intervalScale * lerp(0.85, 1.15, this.random());
 
     const max = Math.round(lerp(...this.spec.maxPerWave, ramp));
-    const fruits = 1 + Math.floor(this.random() * max);
-    const withBomb = this.random() < lerp(...this.spec.bombChance, ramp);
+    const fruits = 1 + this.mode.extraPerWave + Math.floor(this.random() * max);
+    const withBomb = this.random() < lerp(...this.spec.bombChance, ramp) * this.mode.bombScale;
     return this.wave(fruits, withBomb);
   }
 
@@ -46,7 +47,8 @@ export class Spawner {
       if (i === bombLane) {
         return this.launch({ kind: 'bomb', type: 'bomb', radius: BOMB_RADIUS, points: 0 }, x);
       }
-      const f = FRUITS[Math.floor(this.random() * FRUITS.length)];
+      const golden = this.random() < this.mode.goldenChance;
+      const f = golden ? GOLDEN : FRUITS[Math.floor(this.random() * FRUITS.length)];
       return this.launch({ kind: 'fruit', type: f.key, radius: f.radius, points: f.points }, x);
     });
   }

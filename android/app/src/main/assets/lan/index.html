@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>疯狂的水果</title>
+<style>
+  :root { color-scheme: dark; --panel: #0d3b49; --line: #1d5767; --soft: #b9dfe6; --accent: #ffe14d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #06262f; color: #fff; font: 16px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 24px; margin: 0; color: var(--accent); }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  section, form { background: var(--panel); border-radius: 14px; padding: 16px; margin-top: 16px; }
+  .soft { color: var(--soft); font-size: 14px; }
+  .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 6px 0; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  button, select, input { font: inherit; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #06262f; color: #fff; padding: 0 14px; }
+  button { cursor: pointer; }
+  button[aria-pressed="true"], button.main { background: var(--accent); color: #3a2a00; border-color: var(--accent); font-weight: 600; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  input { width: 100%; margin: 4px 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 4px; border-top: 1px solid var(--line); }
+  th { color: var(--soft); font-weight: 400; font-size: 14px; border: 0; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+  dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <h1>疯狂的水果</h1>
+  <div class="soft" id="device"></div>
+  <p id="message" role="status" hidden></p>
+
+  <form id="login" hidden>
+    <label>电视“网络设置”里显示的访问码
+      <input id="code" inputmode="numeric" maxlength="6" autocomplete="off" required>
+    </label>
+    <button class="main">连接</button>
+  </form>
+
+  <div id="app" hidden>
+    <section>
+      <h2>排行榜</h2>
+      <div class="tabs" id="modes"></div>
+      <div class="tabs" id="players"></div>
+      <table hidden><thead><tr><th>名次<th>得分<th>切中<th>连击<th>难度<th>时间<th>来自</thead><tbody></tbody></table>
+      <p class="soft" id="empty">这一项还没有成绩</p>
+      <button id="download">导出全部成绩</button>
+    </section>
+    <section><h2>游戏设置</h2><div id="settings"></div></section>
+    <section><h2>设备状态</h2><dl id="status"></dl></section>
+    <form id="pair">
+      <h2>和另一台电视同步成绩</h2>
+      <p class="soft" id="peer"></p>
+      <label>那台电视的地址<input id="address" inputmode="url" placeholder="192.168.1.20" autocomplete="off" required></label>
+      <label>那台电视的访问码<input id="peerCode" inputmode="numeric" maxlength="6" autocomplete="off" required></label>
+      <button class="main">配对并同步</button>
+    </form>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+const MODES = { classic: '经典模式', timed: '限时挑战', frenzy: '水果狂欢' };
+const PLAYERS = { 1: '单人', 2: '双人' };
+const LEVELS = { easy: '简单', normal: '普通', hard: '困难' };
+const CAMERA = { idle: '未使用', requesting_permission: '等待授权', permission_denied: '没有权限', no_camera: '没有摄像头',
+  opening: '正在打开', streaming: '正常', recovering: '正在恢复', error: '出错' };
+const SETTINGS = [
+  ['difficulty', '游戏难度', LEVELS],
+  ['sensitivity', '体感灵敏度', { low: '低', medium: '中', high: '高' }],
+  ['sound', '音效', { true: '开', false: '关' }],
+  ['mirror', '左右镜像', { true: '开', false: '关' }],
+];
+const DEFAULTS = { difficulty: 'normal', sensitivity: 'medium', sound: true, mirror: true };
+const view = { mode: 'classic', players: '1' };
+let code = location.hash.slice(1) || sessionStorage.getItem('code') || '';
+let results = [];
+let lastFrames = null;
+history.replaceState(null, '', '/');
+
+async function api(method, path, body) {
+  let r;
+  try {
+    r = await fetch(path, { method, headers: { 'X-Code': code }, body: body && JSON.stringify(body) });
+  } catch {
+    throw new Error('连不上电视。请确认游戏正在电视上显示，手机连着同一个无线网络。');
+  }
+  const json = await r.json();
+  if (r.status === 403) showLogin();
+  if (!r.ok) throw new Error(json.error);
+  return json;
+}
+function say(text) { $('message').textContent = text; $('message').hidden = !text; }
+const attempt = async (work) => { try { await work(); } catch (e) { say(e.message); } };
+function showLogin() { $('login').hidden = false; $('app').hidden = true; }
+
+function tabs(id, key, names) {
+  $(id).replaceChildren(...Object.entries(names).map(([value, label]) => {
+    const b = el('button', label);
+    b.setAttribute('aria-pressed', view[key] === value);
+    b.onclick = () => { view[key] = value; drawResults(); };
+    return b;
+  }));
+}
+function drawResults() {
+  tabs('modes', 'mode', MODES);
+  tabs('players', 'players', PLAYERS);
+  const rows = results.filter((r) => r.mode === view.mode && String(r.players) === view.players)
+    .sort((a, b) => b.score - a.score).slice(0, 20);
+  document.querySelector('table').hidden = !rows.length;
+  $('empty').hidden = !!rows.length;
+  document.querySelector('tbody').replaceChildren(...rows.map((r, i) => {
+    const tr = document.createElement('tr');
+    const d = new Date(r.playedAt);
+    tr.append(...[i + 1, r.score, r.sliced, r.maxCombo, LEVELS[r.difficulty], `${d.getMonth() + 1}/${d.getDate()}`, r.device].map((v) => el('td', v)));
+    return tr;
+  }));
+}
+function drawSettings(current) {
+  $('settings').replaceChildren(...SETTINGS.map(([key, name, choices]) => {
+    const label = el('label', name);
+    label.className = 'row';
+    const select = document.createElement('select');
+    select.append(...Object.entries(choices).map(([v, text]) => Object.assign(el('option', text), { value: v })));
+    select.value = String(current[key] ?? DEFAULTS[key]);
+    select.onchange = () => attempt(async () => {
+      const value = select.value === 'true' ? true : select.value === 'false' ? false : select.value;
+      await api('PUT', '/api/settings', { [key]: value });
+      say(`已修改“${name}”${key === 'difficulty' ? '，下一局生效' : ''}`);
+    });
+    label.append(select);
+    return label;
+  }));
+}
+async function refreshStatus() {
+  const s = await api('GET', '/api/status');
+  const now = performance.now();
+  $('device').textContent = s.device;
+  $('peer').textContent = s.lan.peer ? `已配对：${s.lan.peer}。${s.lan.message}` : '两台电视都打开局域网功能后，填写一次即可，以后每局结束自动同步。';
+  const items = [['应用版本', s.version], ['摄像头', CAMERA[s.camera] ?? s.camera]];
+  if (s.camera === 'streaming') {
+    const fps = lastFrames && s.frames >= lastFrames.n ? ((s.frames - lastFrames.n) * 1000 / (now - lastFrames.at)).toFixed(1) : '…';
+    items.push(['识别帧率', `${fps} 帧/秒`], ['识别耗时', `${s.inferMs} 毫秒`], ['画面尺寸', s.resolution],
+      ['识别方式', s.delegateReason ? `${s.delegate}（${s.delegateReason}）` : s.delegate], ['中断次数', s.interruptions]);
+  }
+  if (s.lastError) items.push(['最近的错误', s.lastError]);
+  lastFrames = s.camera === 'streaming' ? { n: s.frames, at: now } : null;
+  $('status').replaceChildren(...items.flatMap(([k, v]) => [el('dt', k), el('dd', v)]));
+}
+const loadResults = async () => { results = (await api('GET', '/api/results')).results; drawResults(); };
+
+async function open() {
+  if (!code) return showLogin();
+  await refreshStatus();
+  await loadResults();
+  drawSettings(await api('GET', '/api/settings'));
+  sessionStorage.setItem('code', code);
+  $('login').hidden = true;
+  $('app').hidden = false;
+  say('');
+}
+$('login').onsubmit = (e) => { e.preventDefault(); code = $('code').value.trim(); attempt(open); };
+$('pair').onsubmit = (e) => {
+  e.preventDefault();
+  attempt(async () => {
+    say('正在连接…');
+    const { added } = await api('POST', '/api/pair', { address: $('address').value, code: $('peerCode').value });
+    await loadResults();
+    await refreshStatus();
+    say(`配对成功，新增 ${added} 条成绩`);
+  });
+};
+$('download').onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(results, null, 2)], { type: 'application/json' }));
+  Object.assign(document.createElement('a'), { href: url, download: '疯狂的水果成绩.json' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+let ticks = 0;
+setInterval(() => {
+  if (document.hidden || $('app').hidden) return;
+  attempt(async () => { await refreshStatus(); if (++ticks % 5 === 0) await loadResults(); });
+}, 3000);
+attempt(open);
+</script>
+</html>

@@ -39,6 +39,8 @@ export interface BodyJoints {
 
 /** 有效挥动产生的一段切割线，坐标为游戏画布坐标。 */
 export interface SlashSegment {
+  /** 玩家序号，从 0 开始。 */
+  player: number;
   hand: HandId;
   from: Point;
   to: Point;

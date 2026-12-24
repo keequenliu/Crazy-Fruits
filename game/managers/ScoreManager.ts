@@ -20,6 +20,11 @@ export class ScoreManager {
     return gained;
   }
 
+  /** 额外奖励分，不影响连击。 */
+  bonus(points: number): void {
+    this.score += points;
+  }
+
   update(now: number): void {
     if (now - this.lastSliceAt > RULES.comboWindowMs) this.combo = 0;
   }

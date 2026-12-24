@@ -1,4 +1,4 @@
-import type { Difficulty, Settings } from '../types/game';
+import type { Difficulty, GameMode, Settings } from '../types/game';
 
 export const GAME_WIDTH = 1920;
 export const GAME_HEIGHT = 1080;
@@ -32,7 +32,52 @@ export const FRUITS: readonly FruitSpec[] = [
   { key: 'kiwi', name: '猕猴桃', radius: 66, points: 15, juice: 0x9bdc3c },
 ];
 
+/** 限时挑战和水果狂欢中偶尔出现的奖励水果：高分，并延长时间。 */
+export const GOLDEN: FruitSpec = { key: 'golden', name: '金苹果', radius: 72, points: 30, juice: 0xffd23c };
+
 export const BOMB_RADIUS = 74;
+
+export interface ModeSpec {
+  label: string;
+  summary: string;
+  /** 倒计时长度；null 表示不限时，靠生命结束。 */
+  durationMs: number | null;
+  /** 相对难度设定的调整：两波间隔的倍数、每波增加的水果数、炸弹概率的倍数。 */
+  intervalScale: number;
+  extraPerWave: number;
+  bombScale: number;
+  goldenChance: number;
+}
+
+export const MODES: Record<GameMode, ModeSpec> = {
+  classic: {
+    label: '经典模式',
+    summary: '漏水果、切炸弹都会扣心\n心用完就结束',
+    durationMs: null,
+    intervalScale: 1,
+    extraPerWave: 0,
+    bombScale: 1,
+    goldenChance: 0,
+  },
+  timed: {
+    label: '限时挑战',
+    summary: '60 秒内拿最高分\n金苹果加时间，炸弹减时间',
+    durationMs: 60_000,
+    intervalScale: 0.75,
+    extraPerWave: 1,
+    bombScale: 1,
+    goldenChance: 0.08,
+  },
+  frenzy: {
+    label: '水果狂欢',
+    summary: '45 秒水果雨，没有炸弹\n一刀多切有额外奖励',
+    durationMs: 45_000,
+    intervalScale: 0.42,
+    extraPerWave: 3,
+    bombScale: 0,
+    goldenChance: 0.04,
+  },
+};
 
 export interface DifficultySpec {
   label: string;
@@ -85,6 +130,13 @@ export const RULES = {
   comboBonusMax: 30,
   /** 切中炸弹后短暂免疫，避免一次挥动连扣两条命。 */
   bombImmunityMs: 900,
+  /** 切中金苹果增加、限时挑战中切到炸弹减少的时间。 */
+  goldenBonusMs: 3000,
+  bombPenaltyMs: 5000,
+  /** 同一只手在这段时间内连续切中，算一刀多切；从第几个开始有奖励，每个加多少分。 */
+  multiWindowMs: 300,
+  multiFrom: 3,
+  multiBonus: 10,
   /** 开局先等一会儿再抛第一波。 */
   firstWaveMs: 600,
 } as const;

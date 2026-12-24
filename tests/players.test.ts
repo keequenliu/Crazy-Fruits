@@ -117,7 +117,8 @@ describe('单双人成绩', () => {
     s.saveResult(result(10));
     s.saveResult(result(20, 1));
     s.saveResult(result(300, 2));
-    expect(s.stats(1)).toMatchObject({ games: 2, bestScore: 20 });
-    expect(s.topResults(5, 2).map((r) => r.score)).toEqual([300]);
+    expect(s.stats({ mode: 'classic', players: 1 })).toMatchObject({ games: 2, bestScore: 20 });
+    expect(s.stats({ mode: 'timed', players: 1 }).games).toBe(0);
+    expect(s.topResults(5, { mode: 'classic', players: 2 }).map((r) => r.score)).toEqual([300]);
   });
 });

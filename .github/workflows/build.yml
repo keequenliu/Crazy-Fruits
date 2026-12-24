@@ -58,7 +58,8 @@ jobs:
           grep -q 'lib/armeabi-v7a/.*\.so' list.txt
           grep -q 'lib/arm64-v8a/.*\.so' list.txt
           "$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump permissions "$apk" | tee permissions.txt
-          ! grep -q 'android.permission.INTERNET' permissions.txt
+          # 联网权限只给局域网同步用；不应再有别的敏感权限混进来。
+          ! grep -qE 'RECORD_AUDIO|LOCATION|CONTACTS|EXTERNAL_STORAGE' permissions.txt
           mv "$apk" crazy-fruits.apk
       - uses: actions/upload-artifact@v4
         with:
